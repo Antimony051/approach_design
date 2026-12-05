@@ -1,0 +1,11 @@
+{
+  "name": "pavement-ltpp",
+  "depression": {"width_m": 0.05, "amplitude_mm": 8.0},
+  "raised_area": {"width_m": 0.05, "amplitude_mm": 8.0},
+  "vertical_step": {"length_m": 0.1, "amplitude_mm": 6.4},
+  "steep_slope": {"window_m": 0.3, "slope_percent": 5.0},
+  "crack": {"length_m": 0.2, "width_px": 2.0, "coverage_width_mm": 20, "score": 0.45},
+  "pothole": {"length_m": 0.15, "score": 0.45},
+  "crack_width_bins_mm": [6, 19],
+  "pothole_depth_bins_mm": [25, 50]
+}

@@ -1,0 +1,64 @@
+run,frame,crack,pothole,split,notes
+20261128T224507382630Z_button,662,1,0,test,cracks right; dense leaves
+20261128T224507382630Z_button,822,1,0,test,crack network; leaves
+20261128T224507382630Z_button,881,1,0,test,crack network
+20261128T224507382630Z_button,940,1,0,test,cracks
+20261128T224507382630Z_button,1043,1,0,test,cracks
+20261128T224507382630Z_button,1099,1,0,test,cracks
+20261128T224507382630Z_button,1154,1,0,test,cracks
+20261128T224507382630Z_button,1501,1,0,test,cracks; paint scuff; second person
+20261128T224507382630Z_button,1586,1,0,test,cracks; second person
+20261128T224507382630Z_button,1960,1,0,test,cracks; kerb; gutter leaves
+20261128T224507382630Z_button,2019,1,0,test,cracks; kerb; gutter leaves
+20261128T224507382630Z_button,2070,1,0,test,cracks
+20261128T225114134411Z_button,9,1,0,test,crack network
+20261128T225114134411Z_button,105,1,0,test,cracks; second person
+20261128T225114134411Z_button,147,1,0,test,cracks; patch edge
+20261128T225114134411Z_button,197,1,0,test,cracks; patch edge; stain
+20261128T225114134411Z_button,263,1,0,test,cracks; storm drain grate
+20261128T225114134411Z_button,304,1,0,test,cracks
+20261128T225114134411Z_button,342,1,0,test,cracks
+20261128T225114134411Z_button,432,1,0,test,cracks
+20261128T225114134411Z_button,499,1,0,test,cracks
+20261128T225315678290Z_button,54,1,0,test,cracks; leaf litter
+20261128T225315678290Z_button,506,1,0,test,cracks; blue paint at edge
+20261128T225315678290Z_button,588,1,0,test,cracks; second person
+20261128T225315678290Z_button,623,1,0,test,cracks; second person
+20261128T225315678290Z_button,701,1,0,test,cracks; light patches
+20261128T231036551193Z_button,258,1,0,test,night; crack network; wet glare
+20261128T231036551193Z_button,314,1,0,test,night; crack network; kerb
+20261128T231036551193Z_button,344,1,0,test,night; crack network
+20261128T231036551193Z_button,612,1,0,test,night; cracks; no pothole in view
+20261128T230326611730Z_button,242,1,0,test,dusk; cracks; pothole just out of view
+20261128T230326611730Z_button,198,1,1,test,dusk; pothole lower right; alligator cracking
+20261128T230326611730Z_button,205,1,1,test,dusk; pothole lower middle
+20261128T230326611730Z_button,213,1,1,test,dusk; pothole beside feet
+20261128T230326611730Z_button,220,1,1,test,dusk; pothole upper right
+20261128T230326611730Z_button,228,1,1,test,dusk; pothole top
+20261128T230326611730Z_button,235,1,1,test,dusk; pothole edge at top
+20261128T231036551193Z_button,624,1,1,test,night; pothole lower right corner
+20261128T231036551193Z_button,630,1,1,test,night; pothole lower middle
+20261128T231036551193Z_button,638,1,1,test,night; pothole lower right
+20261128T231036551193Z_button,644,1,1,test,night; pothole right of feet; leaves in it
+20261128T231036551193Z_button,652,1,1,test,night; pothole top
+20261128T225544878192Z_button,40,0,0,test,kerb; asphalt patch; shrub; mulch
+20261128T225544878192Z_button,104,0,0,test,sidewalk joints; car; mulch; second person
+20261128T225544878192Z_button,406,0,0,test,utility box; grass; blue paint; kerb
+20261128T225544878192Z_button,445,0,0,test,car; blue paint; gutter; grass
+20261128T225544878192Z_button,535,0,0,test,car; paint stripe; grass; sidewalk
+20261128T230719239009Z_button,44,0,0,test,night; paint stripe; kerb shadow
+20261128T230719239009Z_button,263,0,0,test,night; paint stripe
+20261128T230719239009Z_button,287,0,0,test,night; paint stripes; sidewalk joints
+20261128T230719239009Z_button,303,0,0,test,night; paint stripe; sidewalk joints
+20261128T230719239009Z_button,320,0,0,test,night; paint stripe; sidewalk
+20261128T230719239009Z_button,338,0,0,test,night; paint stripe; sidewalk; hand
+20261128T230719239009Z_button,370,0,0,test,night; paint stripe; operator legs
+20261128T230326611730Z_button,447,0,0,test,dusk; sidewalk joints; grass; kerb
+20261128T230326611730Z_button,476,0,0,test,dusk; sidewalk; asphalt; grass
+20261128T230326611730Z_button,658,0,0,test,dusk; sidewalk joints; kerb; grass
+20261128T230326611730Z_button,690,0,0,test,dusk; sidewalk joints; kerb
+20261128T230326611730Z_button,727,0,0,test,dusk; sidewalk; kerb; grass; second person
+20261128T224507382630Z_button,2728,1,1,dev,end-of-run snippet; pothole lower left; cracks
+20261128T224507382630Z_button,2734,1,1,dev,end-of-run snippet; pothole; litter
+20261128T224507382630Z_button,2739,1,1,dev,end-of-run snippet; pothole; leaves
+20261128T224507382630Z_button,2748,1,1,dev,end-of-run snippet; pothole under leaf pile

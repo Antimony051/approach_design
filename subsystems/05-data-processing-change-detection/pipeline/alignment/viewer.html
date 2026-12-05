@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaveWatch Alignment</title>
+<style>
+  :root {
+    --bg: #111315; --panel: #1a1d20; --panel-2: #22262a; --line: #30353a;
+    --text: #e6e8ea; --muted: #9aa1a8; --accent: #4cc2ff; --good: #5fd38d; --warn: #f2b84b; --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line);
+    background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  select, button, input[type=number] { background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 9px; font: inherit; }
+  button { cursor: pointer; }
+  button[aria-pressed=true] { background: var(--accent); color: #06212f; border-color: var(--accent); font-weight: 600; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .chip { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: var(--muted); }
+  .chip b { color: var(--text); font-weight: 600; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 290px; height: calc(100% - 53px); }
+  .stage { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .canvas-wrap { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  canvas.view { max-width: 100%; max-height: 100%; display: block; touch-action: none; }
+  #mapCanvas { width: 100%; height: 100%; max-width: none; max-height: none; cursor: grab; }
+  .timeline { border-top: 1px solid var(--line); padding: 8px 12px 10px; background: var(--panel); }
+  .timeline .row { display: flex; align-items: center; gap: 10px; }
+  #scrub { flex: 1; accent-color: var(--accent); }
+  #scoreCanvas { width: 100%; height: 46px; display: block; cursor: pointer; margin-top: 6px; }
+  .readout { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .readout b { color: var(--text); font-weight: 600; }
+  aside { border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; padding: 12px 14px 24px; }
+  aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+  aside h2:first-child { margin-top: 4px; }
+  .field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; margin: 8px 0; }
+  .field label { color: var(--muted); }
+  .field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+  .field output { font-variant-numeric: tabular-nums; }
+  .legend { height: 10px; border-radius: 3px; margin-top: 6px; }
+  .legend-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .note { color: var(--muted); font-size: 12px; margin: 6px 0; }
+  table.stats { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.stats td { padding: 3px 0; border-bottom: 1px solid var(--line); }
+  table.stats td:last-child { text-align: right; }
+  .hidden { display: none !important; }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(17,19,21,.7); color: var(--muted); font-size: 14px; z-index: 3; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; height: auto; }
+    .stage { height: 70vh; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>PaveWatch alignment</h1>
+  <select id="run" aria-label="Run"></select>
+  <div class="seg" role="group" aria-label="View">
+    <button data-view="frame" aria-pressed="true">Frame</button>
+    <button data-view="map" aria-pressed="false">Map</button>
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <section class="stage">
+    <div class="canvas-wrap" id="frameWrap">
+      <canvas class="view" id="frameCanvas" width="1640" height="1232"></canvas>
+    </div>
+    <div class="canvas-wrap hidden" id="mapWrap">
+      <canvas class="view" id="mapCanvas"></canvas>
+    </div>
+    <div id="loading">Loading…</div>
+    <div class="timeline">
+      <div class="row">
+        <button id="play" title="Play (space)">▶</button>
+        <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Frame">
+        <span class="readout" id="frameReadout"></span>
+      </div>
+      <canvas id="scoreCanvas" height="46" title="Per-frame image/LiDAR texture correlation. Click to jump."></canvas>
+    </div>
+  </section>
+  <aside>
+    <h2>Composite</h2>
+    <div class="seg" role="group" aria-label="Composite" id="modes">
+      <button data-mode="overlay" aria-pressed="false">Overlay</button>
+      <button data-mode="checker" aria-pressed="true">Checker</button>
+      <button data-mode="swipe" aria-pressed="false">Swipe</button>
+      <button data-mode="lidar" aria-pressed="false">LiDAR</button>
+    </div>
+    <div class="field"><label for="opacity">LiDAR opacity</label><output id="opacityOut"></output>
+      <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.85"></div>
+    <div class="field"><label for="tile">Checker size</label><output id="tileOut"></output>
+      <input id="tile" type="range" min="40" max="320" step="10" value="120"></div>
+
+    <div id="frameControls">
+    <h2>LiDAR returns</h2>
+    <div class="field"><label for="color">Color by</label>
+      <select id="color">
+        <option value="intensity">Intensity</option>
+        <option value="relief">Relief above local surface</option>
+        <option value="range">Range</option>
+        <option value="time">Time from exposure</option>
+      </select></div>
+    <div class="legend" id="legend"></div>
+    <div class="legend-labels"><span id="legendLo"></span><span id="legendHi"></span></div>
+    <div class="field"><label for="window">Time window</label><output id="windowOut"></output>
+      <input id="window" type="range" min="0.02" max="3" step="0.02" value="1.5"></div>
+    <div class="field"><label for="size">Point size</label><output id="sizeOut"></output>
+      <input id="size" type="range" min="1" max="11" step="1" value="7"></div>
+    <div class="field"><label><input id="groundOnly" type="checkbox"> Pavement returns only</label></div>
+
+    <h2>Calibration nudge</h2>
+    <p class="note">Offsets on top of the exported calibration. They redraw this view only.</p>
+    <div class="field"><label for="nx">About image-right (°)</label><output id="nxOut"></output>
+      <input id="nx" type="range" min="-4" max="4" step="0.05" value="0"></div>
+    <div class="field"><label for="ny">About image-down (°)</label><output id="nyOut"></output>
+      <input id="ny" type="range" min="-4" max="4" step="0.05" value="0"></div>
+    <div class="field"><label for="nz">About optical axis (°)</label><output id="nzOut"></output>
+      <input id="nz" type="range" min="-4" max="4" step="0.05" value="0"></div>
+    <div class="field"><label for="nt">LiDAR time (ms)</label><output id="ntOut"></output>
+      <input id="nt" type="range" min="-200" max="200" step="2" value="0"></div>
+    <button id="resetNudge">Reset nudges</button>
+    </div>
+
+    <h2 id="mapControlsTitle" class="hidden">Map layer</h2>
+    <div id="mapControls" class="hidden">
+      <div class="field"><label for="mapLayer">LiDAR layer</label>
+        <select id="mapLayer"><option value="intensity">Intensity</option><option value="relief">Relief</option></select></div>
+      <div class="field"><label><input id="showTrack" type="checkbox" checked> Camera path</label></div>
+      <p class="note">Drag to pan, scroll to zoom. Click without dragging to open the nearest frame.</p>
+    </div>
+
+    <h2>This run</h2>
+    <table class="stats" id="runStats"></table>
+    <h2>Keys</h2>
+    <p class="note">← → step a frame, Shift for ten. Space plays. 1–4 pick the composite.</p>
+  </aside>
+</main>
+<script src="catalog.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const catalog = window.PaveWatchCatalog;
+const state = {
+  run: null, view: "frame", mode: "checker", frame: 0, playing: false,
+  swipe: 0.5, map: { scale: 1, x: 0, y: 0 }, mapImages: {}, image: null, imageFrame: -1,
+};
+const FIELD = [0.68, 0.52];
+
+// ---------- color maps ----------
+function lut(stops) {
+  const out = new Uint8Array(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255 * (stops.length - 1), k = Math.min(Math.floor(t), stops.length - 2), f = t - k;
+    for (let c = 0; c < 3; c++) out[i * 3 + c] = Math.round(stops[k][c] + (stops[k + 1][c] - stops[k][c]) * f);
+  }
+  return out;
+}
+const MAPS = {
+  inferno: lut([[0,0,4],[40,11,84],[101,21,110],[159,42,99],[212,72,66],[245,125,21],[250,193,39],[252,255,164]]),
+  diverging: lut([[33,102,172],[103,169,207],[209,229,240],[247,247,247],[253,219,199],[239,138,98],[178,24,43]]),
+  viridis: lut([[68,1,84],[72,40,120],[62,74,137],[49,104,142],[38,130,142],[31,158,137],[53,183,121],[109,205,89],[180,222,44],[253,231,37]]),
+};
+function gradientCss(map) {
+  const parts = [];
+  for (let i = 0; i <= 8; i++) { const j = Math.round(i / 8 * 255) * 3; parts.push(`rgb(${map[j]},${map[j+1]},${map[j+2]}) ${i * 12.5}%`); }
+  return `linear-gradient(90deg, ${parts.join(",")})`;
+}
+
+// ---------- data loading ----------
+async function gunzip(b64) {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).arrayBuffer();
+}
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = resolve; s.onerror = () => reject(new Error(`Could not load ${src}`));
+    document.head.appendChild(s);
+  });
+}
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error(src)); img.src = src;
+  });
+}
+async function openRun(id) {
+  $("loading").classList.remove("hidden");
+  $("loading").textContent = "Loading " + id + "…";
+  window.PaveWatchRuns = window.PaveWatchRuns || {};
+  if (!window.PaveWatchRuns[id]) await loadScript(`runs/${id}/data.js`);
+  const d = window.PaveWatchRuns[id];
+  if (!d.points) {
+    const poses = new Float32Array(await gunzip(d.poseGzip));
+    const raw = new DataView(await gunzip(d.pointGzip));
+    const n = d.pointCount;
+    const p = { tick: new Uint32Array(n), x: new Float32Array(n), z: new Float32Array(n),
+                intensity: new Uint8Array(n), relief: new Int8Array(n) };
+    for (let i = 0, o = 0; i < n; i++, o += 10) {
+      p.tick[i] = raw.getUint32(o, true);
+      p.x[i] = raw.getInt16(o + 4, true) / 1000;
+      p.z[i] = raw.getInt16(o + 6, true) / 1000;
+      p.intensity[i] = raw.getUint8(o + 8);
+      p.relief[i] = raw.getInt8(o + 9);
+    }
+    d.poses = poses; d.points = p;
+    delete d.poseGzip; delete d.pointGzip;
+    const [photo, intensity, relief] = await Promise.all(
+      ["photo", "intensity", "relief"].map((k) => loadImage(`runs/${id}/${d.map[k]}`)));
+    d.mapImages = { photo, intensity, relief };
+    d.layer = document.createElement("canvas");
+    d.layer.width = d.imageSize[0]; d.layer.height = d.imageSize[1];
+  }
+  state.run = d;
+  state.frame = Math.min(state.frame, d.frames.id.length - 1);
+  $("scrub").max = d.frames.id.length - 1;
+  fitMap();
+  showRunStats(id);
+  $("loading").classList.add("hidden");
+  setFrame(bestFrame(d));
+}
+function bestFrame(d) {
+  let best = 0, value = -1;
+  d.frames.score.forEach((s, i) => { if (s !== null && s > value) { value = s; best = i; } });
+  return best;
+}
+
+// ---------- geometry ----------
+function rotvecMatrix(rx, ry, rz) {
+  const th = Math.hypot(rx, ry, rz);
+  if (th < 1e-12) return [1,0,0, 0,1,0, 0,0,1];
+  const x = rx / th, y = ry / th, z = rz / th, c = Math.cos(th), s = Math.sin(th), C = 1 - c;
+  return [c + x*x*C, x*y*C - z*s, x*z*C + y*s,
+          y*x*C + z*s, c + y*y*C, y*z*C - x*s,
+          z*x*C - y*s, z*y*C + x*s, c + z*z*C];
+}
+function mul3(a, b) {
+  const o = new Array(9);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
+    o[r*3+c] = a[r*3] * b[c] + a[r*3+1] * b[3+c] + a[r*3+2] * b[6+c];
+  return o;
+}
+function poseAt(d, t, out) {
+  // Linear interpolation of the 5 ms table of camera_from_local and centres.
+  let f = (t - d.poseStartS) / d.poseStepS;
+  f = Math.max(0, Math.min(d.poseCount - 1.000001, f));
+  const i = Math.floor(f), w = f - i, a = i * 12, b = a + 12, P = d.poses;
+  for (let k = 0; k < 12; k++) out[k] = P[a + k] + (P[b + k] - P[a + k]) * w;
+  return out;
+}
+function makeProjector(d) {
+  const K = d.k, D = d.distortion, W = d.imageSize[0], H = d.imageSize[1];
+  return function (X, Y, Z, out) {
+    if (Z <= 0.3) return false;
+    const u = X / Z, v = Y / Z;
+    if (Math.abs(u) > FIELD[0] || Math.abs(v) > FIELD[1]) return false;
+    const r = u*u + v*v, radial = 1 + r * (D[0] + r * (D[1] + r * D[4]));
+    const du = u * radial + 2 * D[2] * u * v + D[3] * (r + 2 * u * u);
+    const dv = v * radial + D[2] * (r + 2 * v * v) + 2 * D[3] * u * v;
+    out[0] = K[0][0] * du + K[0][2]; out[1] = K[1][1] * dv + K[1][2];
+    return out[0] >= 0 && out[0] < W && out[1] >= 0 && out[1] < H;
+  };
+}
+function lowerBound(arr, value) {
+  let lo = 0, hi = arr.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < value) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+// ---------- frame rendering ----------
+const frameCtx = $("frameCanvas").getContext("2d");
+function nudges() {
+  const deg = Math.PI / 180;
+  return { R: rotvecMatrix(+$("nx").value * deg, +$("ny").value * deg, +$("nz").value * deg), dt: +$("nt").value / 1000 };
+}
+function renderLayer(d) {
+  const W = d.imageSize[0], H = d.imageSize[1];
+  const ctx = d.layer.getContext("2d");
+  const img = ctx.createImageData(W, H);
+  const pix = new Uint32Array(img.data.buffer);
+  const n = nudges();
+  const E = d.cameraFromLidar, R0 = [E[0][0],E[0][1],E[0][2], E[1][0],E[1][1],E[1][2], E[2][0],E[2][1],E[2][2]];
+  const R = mul3(n.R, R0), T = [E[0][3], E[1][3], E[2][3]];
+  const tf = d.frames.time[state.frame] + d.poseStartS;
+  const win = +$("window").value, size = +$("size").value, half = Math.floor(size / 2);
+  const P = d.points, tick = d.tickS, offset = d.lidarTimeOffsetS + n.dt;
+  const lo = lowerBound(P.tick, Math.floor((tf - win - offset - d.poseStartS) / tick));
+  const hi = lowerBound(P.tick, Math.ceil((tf + win - offset - d.poseStartS) / tick));
+  const color = $("color").value, groundOnly = $("groundOnly").checked;
+  const map = color === "intensity" ? MAPS.inferno : color === "relief" || color === "time" ? MAPS.diverging : MAPS.viridis;
+  const project = makeProjector(d), px = [0, 0];
+  const pose = new Float32Array(12), framePose = new Float32Array(12), rowPose = new Float32Array(12);
+  poseAt(d, tf, framePose);
+  let shown = 0;
+  const ranges = color === "range" ? rangeBounds(d, lo, hi) : null;
+  for (let i = lo; i < hi; i++) {
+    const relief = P.relief[i];
+    if (groundOnly && (relief === -128 || Math.abs(relief) > 60)) continue;
+    const t = d.poseStartS + P.tick[i] * tick + offset;
+    poseAt(d, t, pose);
+    const x = P.x[i], z = P.z[i];
+    // camera point of this return at its own beam time
+    const qx = R[0]*x + R[2]*z + T[0], qy = R[3]*x + R[5]*z + T[1], qz = R[6]*x + R[8]*z + T[2];
+    // local = Rᵀ q + c, with R = camera_from_local
+    const lx = pose[0]*qx + pose[3]*qy + pose[6]*qz + pose[9];
+    const ly = pose[1]*qx + pose[4]*qy + pose[7]*qz + pose[10];
+    const lz = pose[2]*qx + pose[5]*qy + pose[8]*qz + pose[11];
+    let F = framePose;
+    let ok = false;
+    for (let pass = 0; pass < 2; pass++) {
+      const dx = lx - F[9], dy = ly - F[10], dz = lz - F[11];
+      ok = project(F[0]*dx + F[1]*dy + F[2]*dz, F[3]*dx + F[4]*dy + F[5]*dz, F[6]*dx + F[7]*dy + F[8]*dz, px);
+      if (!ok || pass) break;
+      F = poseAt(d, tf + (px[1] - (H - 1) / 2) * d.rowTimeS, rowPose);
+    }
+    if (!ok) continue;
+    let v;
+    if (color === "intensity") v = P.intensity[i];
+    else if (color === "relief") v = relief === -128 ? 127 : 127.5 + Math.max(-1, Math.min(1, relief / 25)) * 127.5;
+    else if (color === "time") v = 127.5 + Math.max(-1, Math.min(1, (t - tf) / win)) * 127.5;
+    else v = 255 * Math.max(0, Math.min(1, (Math.hypot(x, z) - ranges[0]) / (ranges[1] - ranges[0])));
+    const j = Math.max(0, Math.min(255, Math.round(v))) * 3;
+    const rgba = 0xff000000 | (map[j + 2] << 16) | (map[j + 1] << 8) | map[j];
+    const cx = Math.round(px[0]) - half, cy = Math.round(px[1]) - half;
+    for (let yy = Math.max(0, cy); yy < Math.min(H, cy + size); yy++) {
+      const row = yy * W;
+      for (let xx = Math.max(0, cx); xx < Math.min(W, cx + size); xx++) pix[row + xx] = rgba;
+    }
+    shown++;
+  }
+  ctx.putImageData(img, 0, 0);
+  setLegend(color, map, win, ranges);
+  return shown;
+}
+function rangeBounds(d, lo, hi) {
+  let a = Infinity, b = -Infinity;
+  for (let i = lo; i < hi; i += 7) { const r = Math.hypot(d.points.x[i], d.points.z[i]); if (r < a) a = r; if (r > b) b = r; }
+  return [a, Math.max(b, a + 0.01)];
+}
+function setLegend(color, map, win, ranges) {
+  $("legend").style.background = gradientCss(map);
+  const labels = {
+    intensity: ["low", "high"], relief: ["−25 mm", "+25 mm"],
+    time: [`−${win.toFixed(2)} s`, `+${win.toFixed(2)} s`],
+    range: ranges ? [`${ranges[0].toFixed(2)} m`, `${ranges[1].toFixed(2)} m`] : ["", ""],
+  }[color];
+  $("legendLo").textContent = labels[0]; $("legendHi").textContent = labels[1];
+}
+function composite(ctx, base, layer, W, H, mode, frameView) {
+  ctx.save();
+  ctx.fillStyle = "#16191c"; ctx.fillRect(0, 0, W, H);
+  const opacity = +$("opacity").value;
+  if (mode === "overlay") {
+    ctx.drawImage(base, 0, 0, W, H);
+    ctx.globalAlpha = opacity; ctx.drawImage(layer, 0, 0, W, H);
+  } else if (mode === "lidar") {
+    ctx.drawImage(layer, 0, 0, W, H);
+  } else if (mode === "swipe") {
+    const sx = Math.round(state.swipe * W);
+    ctx.drawImage(base, 0, 0, W, H);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, sx, H); ctx.clip();
+    ctx.fillStyle = "#16191c"; ctx.fillRect(0, 0, sx, H); ctx.drawImage(layer, 0, 0, W, H); ctx.restore();
+    ctx.strokeStyle = "#4cc2ff"; ctx.lineWidth = frameView ? 3 : 2; ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+  } else {
+    // Checker tiles keep a constant on-screen size in the map view.
+    const s = +$("tile").value * (frameView ? 1 : 0.5 / state.map.scale);
+    ctx.drawImage(base, 0, 0, W, H);
+    ctx.save(); ctx.beginPath();
+    for (let y = 0, r = 0; y < H; y += s, r++) for (let x = (r % 2) * s; x < W; x += 2 * s) ctx.rect(x, y, s, s);
+    ctx.clip(); ctx.globalAlpha = opacity; ctx.drawImage(layer, 0, 0, W, H); ctx.restore();
+  }
+  ctx.restore();
+}
+function drawFrame() {
+  const d = state.run;
+  if (!d || !state.image || state.imageFrame !== state.frame) return;
+  const shown = renderLayer(d);
+  const [W, H] = d.imageSize;
+  composite(frameCtx, state.image, d.layer, W, H, state.mode, true);
+  const s = d.frames.score[state.frame];
+  $("frameReadout").innerHTML = `frame <b>${d.frames.id[state.frame]}</b> · t <b>${d.frames.time[state.frame].toFixed(2)} s</b>` +
+    ` · exported score <b>${s === null ? "—" : s.toFixed(3)}</b> · <b>${shown.toLocaleString()}</b> returns`;
+}
+let imageToken = 0;
+function setFrame(i) {
+  const d = state.run;
+  i = Math.max(0, Math.min(d.frames.id.length - 1, i));
+  state.frame = i; $("scrub").value = i;
+  drawScores();
+  if (state.view === "map") drawMap();
+  const token = ++imageToken;
+  return loadImage(`${d.imageDir}/${d.frames.file[i]}`).then((img) => {
+    if (token !== imageToken) return;
+    state.image = img; state.imageFrame = i; drawFrame();
+  }).catch(() => { $("frameReadout").textContent = "Image not found. Keep the collections folder next to the review folder."; });
+}
+
+// ---------- score strip ----------
+const scoreCanvas = $("scoreCanvas");
+function drawScores() {
+  const d = state.run; if (!d) return;
+  const W = scoreCanvas.clientWidth * devicePixelRatio, H = 46 * devicePixelRatio;
+  scoreCanvas.width = W; scoreCanvas.height = H;
+  const ctx = scoreCanvas.getContext("2d"), s = d.frames.score, n = s.length;
+  ctx.fillStyle = "#16191c"; ctx.fillRect(0, 0, W, H);
+  const top = 0.6;
+  ctx.strokeStyle = "#30353a"; ctx.lineWidth = 1;
+  for (const g of [0.2, 0.4]) { const y = H - g / top * H; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  for (let i = 0; i < n; i++) {
+    if (s[i] === null) continue;
+    const x = i / Math.max(n - 1, 1) * W, h = Math.max(0, s[i]) / top * H;
+    ctx.fillStyle = s[i] >= 0.25 ? "#5fd38d" : s[i] >= 0.1 ? "#f2b84b" : "#ff6b6b";
+    ctx.fillRect(x, H - h, Math.max(1, W / n), h);
+  }
+  const x = state.frame / Math.max(n - 1, 1) * W;
+  ctx.fillStyle = "#4cc2ff"; ctx.fillRect(x - devicePixelRatio, 0, 2 * devicePixelRatio, H);
+}
+scoreCanvas.addEventListener("click", (e) => {
+  const r = scoreCanvas.getBoundingClientRect();
+  setFrame(Math.round((e.clientX - r.left) / r.width * (state.run.frames.id.length - 1)));
+});
+
+// ---------- map view ----------
+const mapCanvas = $("mapCanvas"), mapCtx = mapCanvas.getContext("2d");
+function fitMap() {
+  const d = state.run; if (!d) return;
+  const r = $("mapWrap").getBoundingClientRect();
+  const W = Math.max(r.width, 300), H = Math.max(r.height, 200);
+  state.map.scale = Math.min(W / d.map.width, H / d.map.height) * 0.95;
+  state.map.x = (W - d.map.width * state.map.scale) / 2;
+  state.map.y = (H - d.map.height * state.map.scale) / 2;
+}
+function drawMap() {
+  const d = state.run; if (!d || state.view !== "map") return;
+  const r = $("mapWrap").getBoundingClientRect(), dpr = devicePixelRatio;
+  mapCanvas.width = r.width * dpr; mapCanvas.height = r.height * dpr;
+  mapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mapCtx.fillStyle = "#111315"; mapCtx.fillRect(0, 0, r.width, r.height);
+  mapCtx.save();
+  mapCtx.translate(state.map.x, state.map.y); mapCtx.scale(state.map.scale, state.map.scale);
+  mapCtx.imageSmoothingEnabled = state.map.scale < 2;
+  const layer = d.mapImages[$("mapLayer").value];
+  composite(mapCtx, d.mapImages.photo, layer, d.map.width, d.map.height, state.mode, false);
+  const toPx = ([x, y]) => [(x - d.map.left) / d.map.pixel, (d.map.top - y) / d.map.pixel];
+  if ($("showTrack").checked) {
+    mapCtx.strokeStyle = "rgba(76,194,255,.75)"; mapCtx.lineWidth = 2 / state.map.scale; mapCtx.beginPath();
+    d.frames.xy.forEach((p, i) => { const [x, y] = toPx(p); i ? mapCtx.lineTo(x, y) : mapCtx.moveTo(x, y); });
+    mapCtx.stroke();
+  }
+  const [cx, cy] = toPx(d.frames.xy[state.frame]);
+  mapCtx.fillStyle = "#4cc2ff"; mapCtx.strokeStyle = "#06212f"; mapCtx.lineWidth = 2 / state.map.scale;
+  mapCtx.beginPath(); mapCtx.arc(cx, cy, 7 / state.map.scale, 0, 2 * Math.PI); mapCtx.fill(); mapCtx.stroke();
+  mapCtx.restore();
+}
+let drag = null;
+mapCanvas.addEventListener("pointerdown", (e) => {
+  drag = { x: e.clientX, y: e.clientY, mx: state.map.x, my: state.map.y, moved: false, swipe: state.mode === "swipe" && e.shiftKey };
+  mapCanvas.setPointerCapture(e.pointerId); mapCanvas.style.cursor = "grabbing";
+});
+mapCanvas.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.hypot(dx, dy) > 3) drag.moved = true;
+  state.map.x = drag.mx + dx; state.map.y = drag.my + dy; drawMap();
+});
+mapCanvas.addEventListener("pointerup", (e) => {
+  mapCanvas.style.cursor = "grab";
+  if (drag && !drag.moved) {
+    const d = state.run, r = mapCanvas.getBoundingClientRect();
+    const px = (e.clientX - r.left - state.map.x) / state.map.scale, py = (e.clientY - r.top - state.map.y) / state.map.scale;
+    if (state.mode === "swipe") { state.swipe = Math.max(0, Math.min(1, px / d.map.width)); drawMap(); drag = null; return; }
+    const x = d.map.left + px * d.map.pixel, y = d.map.top - py * d.map.pixel;
+    let best = 0, dist = Infinity;
+    d.frames.xy.forEach(([fx, fy], i) => { const q = (fx - x) ** 2 + (fy - y) ** 2; if (q < dist) { dist = q; best = i; } });
+    setView("frame"); setFrame(best);
+  }
+  drag = null;
+});
+mapCanvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const r = mapCanvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const f = Math.exp(-e.deltaY * 0.0015);
+  state.map.x = mx - (mx - state.map.x) * f; state.map.y = my - (my - state.map.y) * f; state.map.scale *= f;
+  drawMap();
+}, { passive: false });
+
+// ---------- frame swipe dragging ----------
+const frameCanvas = $("frameCanvas");
+let swiping = false;
+function swipeTo(e) {
+  const r = frameCanvas.getBoundingClientRect();
+  state.swipe = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); drawFrame();
+}
+frameCanvas.addEventListener("pointerdown", (e) => { if (state.mode === "swipe") { swiping = true; frameCanvas.setPointerCapture(e.pointerId); swipeTo(e); } });
+frameCanvas.addEventListener("pointermove", (e) => { if (swiping) swipeTo(e); });
+frameCanvas.addEventListener("pointerup", () => { swiping = false; });
+
+// ---------- controls ----------
+function setView(view) {
+  state.view = view;
+  document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
+  $("frameWrap").classList.toggle("hidden", view !== "frame");
+  $("mapWrap").classList.toggle("hidden", view !== "map");
+  ["mapControls", "mapControlsTitle"].forEach((id) => $(id).classList.toggle("hidden", view !== "map"));
+  $("frameControls").classList.toggle("hidden", view !== "frame");
+  if (view === "map") { requestAnimationFrame(() => { if (!state.mapFitted) { fitMap(); state.mapFitted = true; } drawMap(); }); }
+  else drawFrame();
+}
+function setMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+  redraw();
+}
+function redraw() { state.view === "map" ? drawMap() : drawFrame(); }
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+const outputs = { opacity: (v) => (+v).toFixed(2), tile: (v) => v + " px", window: (v) => "±" + (+v).toFixed(2) + " s",
+  size: (v) => v + " px", nx: (v) => (+v).toFixed(2), ny: (v) => (+v).toFixed(2), nz: (v) => (+v).toFixed(2), nt: (v) => v };
+for (const [id, fmt] of Object.entries(outputs)) {
+  const update = () => { $(id + "Out").textContent = fmt($(id).value); };
+  update();
+  $(id).addEventListener("input", () => { update(); redraw(); });
+}
+["color", "groundOnly", "mapLayer", "showTrack"].forEach((id) => $(id).addEventListener("change", redraw));
+$("resetNudge").addEventListener("click", () => {
+  for (const id of ["nx", "ny", "nz", "nt"]) { $(id).value = 0; $(id + "Out").textContent = outputs[id](0); }
+  redraw();
+});
+$("scrub").addEventListener("input", (e) => setFrame(+e.target.value));
+$("run").addEventListener("change", (e) => { state.mapFitted = false; openRun(e.target.value).then(() => { if (state.view === "map") { fitMap(); drawMap(); } }); });
+$("play").addEventListener("click", togglePlay);
+function togglePlay() {
+  state.playing = !state.playing; $("play").textContent = state.playing ? "❚❚" : "▶";
+  const step = async () => {
+    if (!state.playing) return;
+    if (state.frame >= state.run.frames.id.length - 1) { togglePlay(); return; }
+    await setFrame(state.frame + 1);
+    setTimeout(step, 60);
+  };
+  step();
+}
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT" || (e.target.tagName === "INPUT" && e.target.type !== "range")) return;
+  if (e.key === "ArrowRight") { setFrame(state.frame + (e.shiftKey ? 10 : 1)); e.preventDefault(); }
+  else if (e.key === "ArrowLeft") { setFrame(state.frame - (e.shiftKey ? 10 : 1)); e.preventDefault(); }
+  else if (e.key === " ") { togglePlay(); e.preventDefault(); }
+  else if ("1234".includes(e.key)) setMode(["overlay", "checker", "swipe", "lidar"][+e.key - 1]);
+});
+window.addEventListener("resize", () => { drawScores(); if (state.view === "map") drawMap(); });
+
+function showRunStats(id) {
+  const entry = catalog.runs.find((r) => r.id === id), d = state.run;
+  const rows = [
+    ["Solved frames", d.frames.id.length.toLocaleString()],
+    ["LiDAR returns", d.pointCount.toLocaleString()],
+    ["Path length", entry.lengthM + " m"],
+    ["IMU lag applied", entry.imuLagMs.toFixed(1) + " ms"],
+    ["Median frame score", entry.medianScore === null ? "—" : entry.medianScore.toFixed(3)],
+  ];
+  if (entry.calibration) {
+    rows.push(["Score, bench → refined", `${entry.calibration.score_starting.toFixed(3)} → ${entry.calibration.score_joint.toFixed(3)}`]);
+    rows.push(["Residual ↓ / → (mm)", entry.calibration.residualMm.map((v) => v.toFixed(1)).join(" / ")]);
+    if (entry.calibration.heldOutResidualMm)
+      rows.push(["Held-out residual (mm)", entry.calibration.heldOutResidualMm.map((v) => v.toFixed(1)).join(" / ")]);
+  }
+  $("runStats").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+}
+
+// ---------- start ----------
+(function init() {
+  if (!catalog || !catalog.runs.length) {
+    $("loading").textContent = "No catalog.js beside this page. This is the template; open index.html in the folder " +
+      "written by alignment.export_viewer (reviews/alignment/index.html in the pipeline directory).";
+    return;
+  }
+  for (const r of catalog.runs) {
+    const o = document.createElement("option"); o.value = r.id;
+    o.textContent = `${r.id.slice(9, 15).replace(/(..)(..)(..)/, "$1:$2:$3")} UTC · ${r.lengthM} m · ${r.frames} frames`;
+    $("run").appendChild(o);
+  }
+  const c = catalog.correction;
+  if (c) $("chips").innerHTML = [
+    ["Δ about image-right", c.rotation_about_image_right_deg.toFixed(2) + "°"],
+    ["Δ about image-down", c.rotation_about_image_down_deg.toFixed(2) + "°"],
+    ["Δ about optical axis", c.rotation_about_optical_axis_deg.toFixed(2) + "°"],
+    ["LiDAR clock fit", c.lidar_time_offset_ms.toFixed(1) + " ms"],
+  ].map(([k, v]) => `<span class="chip">${k} <b>${v}</b></span>`).join("");
+  openRun(catalog.runs[0].id);
+})();
+</script>
+</body>
+</html>

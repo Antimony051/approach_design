@@ -1,0 +1,1318 @@
+{
+  "status": "provisional bench calibration",
+  "convention": "For homogeneous column vectors in metres, p_camera = T_camera_from_lidar_4x4_m @ p_lidar.",
+  "lidar_frame": {
+    "x": "cross-track, range*sin(scan angle)",
+    "y": "perpendicular to the scan plane, z cross x",
+    "z": "scanner forward along the zero-angle beam, range*cos(scan angle), down on the level rig"
+  },
+  "camera_frame": {
+    "x": "right in image",
+    "y": "down in image",
+    "z": "forward through lens"
+  },
+  "camera_intrinsics": {
+    "source": "intrinsic_calibration/intrinsics_sufficiency_check.json",
+    "field": "mixed_fit",
+    "camera_matrix_px": [
+      [
+        2588.6961228825908,
+        0.0,
+        1648.6091280382182
+      ],
+      [
+        0.0,
+        2587.7779642432633,
+        1319.0885104134868
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "distortion_k1_k2_p1_p2_k3": [
+      0.15653565036111208,
+      -0.2897722382130804,
+      0.001763796422660603,
+      0.0026858590718727947,
+      0.0
+    ],
+    "mode": "IMX219 full crop at 3280 \u00d7 2464, current manual focus"
+  },
+  "T_camera_from_lidar_4x4_m": [
+    [
+      0.999061541838801,
+      0.014950787914138125,
+      -0.040651070827520584,
+      0.004002646971824491
+    ],
+    [
+      -0.012459708449903602,
+      0.9980687314349138,
+      0.06085690591252102,
+      0.07056641389382487
+    ],
+    [
+      0.041482421385703065,
+      -0.060293293761814803,
+      0.9973183681469677,
+      -0.0885211994034863
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "T_lidar_from_camera_4x4_m": [
+    [
+      0.999061541838801,
+      -0.012459708449903602,
+      0.04148242138570305,
+      0.0005524199835881645
+    ],
+    [
+      0.014950787914138125,
+      0.9980687314349137,
+      -0.06029329376181479,
+      -0.07582720860267436
+    ],
+    [
+      -0.04065107082752059,
+      0.06085690591252099,
+      0.9973183681469675,
+      0.08415207641012594
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "translation_camera_xyz_mm": [
+    4.002646971824491,
+    70.56641389382487,
+    -88.52119940348629
+  ],
+  "rotation_fixed_xyz_deg": [
+    -3.459629292508459,
+    -2.3774498512827824,
+    -0.7145222490045113
+  ],
+  "rotation_quaternion_xyzw": [
+    -0.030308588951482255,
+    -0.020547636416052086,
+    -0.006857384217995877,
+    0.9993058392480105
+  ],
+  "estimated_gap_height_in_reported_height_datum_mm": 2.9156714887022903,
+  "training_pose_ids": [
+    "A01",
+    "A02",
+    "A03",
+    "A05",
+    "A06",
+    "A07",
+    "B01",
+    "B02",
+    "B03",
+    "B04",
+    "C01",
+    "C03",
+    "D01"
+  ],
+  "held_out_pose_ids": [
+    "E02"
+  ],
+  "optimization": {
+    "converged": true,
+    "scaled_jacobian_rank": 7,
+    "scaled_jacobian_condition_number": 32.51723157862932
+  },
+  "tag7_estimated_adjustment": {
+    "translation_fixture_xyz_mm": [
+      -2.1489590139251145,
+      0.7150731399787406,
+      1.8910778144443177
+    ],
+    "rotation_fixed_xyz_deg": [
+      1.867956199288999,
+      -0.10401010841989043,
+      1.0177384814409192
+    ],
+    "fixed_tag_id": 6,
+    "optimized_from_training_camera_images_only": true,
+    "converged": true,
+    "function_evaluations": 206,
+    "nominal_tag_reprojection_rms_px": 2.449211769280464,
+    "adjusted_tag_reprojection_rms_px": 0.8625835557014526
+  },
+  "training": {
+    "overall": {
+      "count": 1284,
+      "rms_mm": 1.9446778461921332,
+      "mean_signed_mm": -0.09034967412057812,
+      "p95_absolute_mm": 3.681661059939625,
+      "max_absolute_mm": 5.632308201108656
+    },
+    "by_pose": {
+      "A01": {
+        "count": 127,
+        "rms_mm": 1.8931601374256057,
+        "mean_signed_mm": -1.759249618178942,
+        "p95_absolute_mm": 2.6513419286397215,
+        "max_absolute_mm": 2.8834596747281074,
+        "tag_reprojection_rms_px": 0.7037854101933954
+      },
+      "A02": {
+        "count": 104,
+        "rms_mm": 2.9197574295889983,
+        "mean_signed_mm": -2.813503557486126,
+        "p95_absolute_mm": 4.026379580124,
+        "max_absolute_mm": 4.4941336805102505,
+        "tag_reprojection_rms_px": 1.0642567502063822
+      },
+      "A03": {
+        "count": 107,
+        "rms_mm": 1.3067986907973912,
+        "mean_signed_mm": 1.052300643109227,
+        "p95_absolute_mm": 2.3808437258597754,
+        "max_absolute_mm": 2.783647657220638,
+        "tag_reprojection_rms_px": 0.7568332244040578
+      },
+      "A05": {
+        "count": 89,
+        "rms_mm": 2.7427469534500633,
+        "mean_signed_mm": 2.5796438348968316,
+        "p95_absolute_mm": 4.030398161619498,
+        "max_absolute_mm": 4.224132004952391,
+        "tag_reprojection_rms_px": 0.687757012056615
+      },
+      "A06": {
+        "count": 116,
+        "rms_mm": 1.4461226892378924,
+        "mean_signed_mm": -0.32377427762304267,
+        "p95_absolute_mm": 2.2558441357142787,
+        "max_absolute_mm": 2.504443721603143,
+        "tag_reprojection_rms_px": 0.7149932973765738
+      },
+      "A07": {
+        "count": 108,
+        "rms_mm": 2.0042135980729747,
+        "mean_signed_mm": -1.4642483684934111,
+        "p95_absolute_mm": 3.3750127564328545,
+        "max_absolute_mm": 3.4544377402279873,
+        "tag_reprojection_rms_px": 0.8285998866732139
+      },
+      "B01": {
+        "count": 104,
+        "rms_mm": 2.8495372502205303,
+        "mean_signed_mm": -2.279694962793801,
+        "p95_absolute_mm": 5.092125788373397,
+        "max_absolute_mm": 5.632308201108656,
+        "tag_reprojection_rms_px": 1.1063574554812683
+      },
+      "B02": {
+        "count": 53,
+        "rms_mm": 0.8708577113786677,
+        "mean_signed_mm": 0.5513739778714071,
+        "p95_absolute_mm": 1.559154089991432,
+        "max_absolute_mm": 1.7183086295186953,
+        "tag_reprojection_rms_px": 0.9037452387350557
+      },
+      "B03": {
+        "count": 120,
+        "rms_mm": 1.6241073879012646,
+        "mean_signed_mm": 1.2680400453396354,
+        "p95_absolute_mm": 2.7369519966446743,
+        "max_absolute_mm": 3.131696873284503,
+        "tag_reprojection_rms_px": 1.037539879110132
+      },
+      "B04": {
+        "count": 96,
+        "rms_mm": 1.0680057257434923,
+        "mean_signed_mm": 0.8665069034935616,
+        "p95_absolute_mm": 1.9594758437053894,
+        "max_absolute_mm": 2.3497487366643717,
+        "tag_reprojection_rms_px": 0.9719796460729219
+      },
+      "C01": {
+        "count": 98,
+        "rms_mm": 1.6493325493378646,
+        "mean_signed_mm": 1.4261600796123675,
+        "p95_absolute_mm": 2.087336498278886,
+        "max_absolute_mm": 2.265778623450198,
+        "tag_reprojection_rms_px": 0.7397401624073154
+      },
+      "C03": {
+        "count": 106,
+        "rms_mm": 1.426705933411517,
+        "mean_signed_mm": 0.6825350039081782,
+        "p95_absolute_mm": 2.574346924107752,
+        "max_absolute_mm": 2.981486045490473,
+        "tag_reprojection_rms_px": 0.914579452420719
+      },
+      "D01": {
+        "count": 56,
+        "rms_mm": 1.8532277673512327,
+        "mean_signed_mm": 0.2488544412583938,
+        "p95_absolute_mm": 5.234698048323757,
+        "max_absolute_mm": 5.494853077752447,
+        "tag_reprojection_rms_px": 0.5961648489247076
+      }
+    },
+    "by_surface": [
+      {
+        "pose": "A01",
+        "surface": "falling_ramp",
+        "count": 52,
+        "rms_mm": 1.5173410931738123,
+        "mean_signed_mm": -1.4463128226942816,
+        "p95_absolute_mm": 2.214729698388168,
+        "max_absolute_mm": 2.363721621316605,
+        "lidar_cross_window_mm": [
+          -79.79357,
+          -50.267075
+        ],
+        "median_fixture_xyz_mm": [
+          198.95263375775488,
+          107.75064497647838,
+          41.144570220337506
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A01",
+        "surface": "rising_ramp",
+        "count": 62,
+        "rms_mm": 2.314985415679813,
+        "mean_signed_mm": -2.288649862837338,
+        "p95_absolute_mm": 2.771098203850665,
+        "max_absolute_mm": 2.8834596747281074,
+        "lidar_cross_window_mm": [
+          -23.625427,
+          11.4812975
+        ],
+        "median_fixture_xyz_mm": [
+          140.03891608253582,
+          107.92940384321159,
+          35.94221243274582
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A01",
+        "surface": "reference_strip",
+        "count": 13,
+        "rms_mm": 0.49508451322395675,
+        "mean_signed_mm": -0.4861648640544598,
+        "p95_absolute_mm": 0.61589705491141,
+        "max_absolute_mm": 0.630444775948058,
+        "lidar_cross_window_mm": [
+          41.640797,
+          48.923294
+        ],
+        "median_fixture_xyz_mm": [
+          89.55104391378853,
+          110.51178361330392,
+          2.423687714482809
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A02",
+        "surface": "falling_ramp",
+        "count": 43,
+        "rms_mm": 3.329856815392388,
+        "mean_signed_mm": -3.2896294080278086,
+        "p95_absolute_mm": 4.259484769304678,
+        "max_absolute_mm": 4.4941336805102505,
+        "lidar_cross_window_mm": [
+          -149.7314,
+          -125.22111
+        ],
+        "median_fixture_xyz_mm": [
+          200.72088378679715,
+          77.66919776440085,
+          48.14008098192423
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A02",
+        "surface": "rising_ramp",
+        "count": 49,
+        "rms_mm": 2.1897204763306166,
+        "mean_signed_mm": -2.150447369311934,
+        "p95_absolute_mm": 2.7533096779113326,
+        "max_absolute_mm": 3.4682549844430635,
+        "lidar_cross_window_mm": [
+          -86.60943,
+          -58.20797
+        ],
+        "median_fixture_xyz_mm": [
+          136.2730722141497,
+          76.28765980508767,
+          26.875977963949133
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A02",
+        "surface": "reference_strip",
+        "count": 12,
+        "rms_mm": 3.8173689720179858,
+        "mean_signed_mm": -3.814865361423047,
+        "p95_absolute_mm": 4.008334366006816,
+        "max_absolute_mm": 4.030989429298718,
+        "lidar_cross_window_mm": [
+          -30.81936,
+          -24.180325
+        ],
+        "median_fixture_xyz_mm": [
+          92.23674509456393,
+          76.55662223075458,
+          -0.9029991503466509
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A03",
+        "surface": "falling_ramp",
+        "count": 44,
+        "rms_mm": 1.8837130168803453,
+        "mean_signed_mm": 1.8163208292715174,
+        "p95_absolute_mm": 2.6542357235599403,
+        "max_absolute_mm": 2.783647657220638,
+        "lidar_cross_window_mm": [
+          -35.539448,
+          -10.471667
+        ],
+        "median_fixture_xyz_mm": [
+          199.29961592448896,
+          158.10198571873465,
+          29.622595018508427
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A03",
+        "surface": "rising_ramp",
+        "count": 52,
+        "rms_mm": 0.6515419624377952,
+        "mean_signed_mm": 0.5440422386523915,
+        "p95_absolute_mm": 1.0637161395333132,
+        "max_absolute_mm": 1.220223943852757,
+        "lidar_cross_window_mm": [
+          24.198334,
+          52.87636
+        ],
+        "median_fixture_xyz_mm": [
+          138.03148292714013,
+          148.75922206380653,
+          50.99919626956172
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A03",
+        "surface": "reference_strip",
+        "count": 11,
+        "rms_mm": 0.6412695602496686,
+        "mean_signed_mm": 0.39889599225601413,
+        "p95_absolute_mm": 1.197465727944226,
+        "max_absolute_mm": 1.2307111343738284,
+        "lidar_cross_window_mm": [
+          88.125015,
+          94.46497
+        ],
+        "median_fixture_xyz_mm": [
+          86.40510249013138,
+          145.95380689644122,
+          3.3442406764741035
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A05",
+        "surface": "falling_ramp",
+        "count": 39,
+        "rms_mm": 3.5797390254490904,
+        "mean_signed_mm": 3.5641535582465007,
+        "p95_absolute_mm": 4.139672557218422,
+        "max_absolute_mm": 4.224132004952391,
+        "lidar_cross_window_mm": [
+          -25.88052,
+          -3.4895337
+        ],
+        "median_fixture_xyz_mm": [
+          198.04617599796086,
+          185.26042776135034,
+          23.45343003449951
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A05",
+        "surface": "rising_ramp",
+        "count": 39,
+        "rms_mm": 1.8281350517874138,
+        "mean_signed_mm": 1.7955216593563137,
+        "p95_absolute_mm": 2.2272850967346303,
+        "max_absolute_mm": 2.2635829937079386,
+        "lidar_cross_window_mm": [
+          33.27876,
+          54.411465
+        ],
+        "median_fixture_xyz_mm": [
+          138.92503912865448,
+          177.37646313810933,
+          60.763002865225566
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A05",
+        "surface": "reference_strip",
+        "count": 11,
+        "rms_mm": 1.8927866577836718,
+        "mean_signed_mm": 1.8691788926643866,
+        "p95_absolute_mm": 2.2502341021591703,
+        "max_absolute_mm": 2.290880142940505,
+        "lidar_cross_window_mm": [
+          97.64533,
+          103.74532
+        ],
+        "median_fixture_xyz_mm": [
+          83.44440275925935,
+          177.19620055611952,
+          4.838046983870568
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A06",
+        "surface": "falling_ramp",
+        "count": 48,
+        "rms_mm": 1.3143690903677563,
+        "mean_signed_mm": 1.1112966782009674,
+        "p95_absolute_mm": 2.2728350938096384,
+        "max_absolute_mm": 2.504443721603143,
+        "lidar_cross_window_mm": [
+          -117.73876,
+          -90.25748
+        ],
+        "median_fixture_xyz_mm": [
+          196.55405917772833,
+          121.72905698679608,
+          39.58300940594943
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A06",
+        "surface": "rising_ramp",
+        "count": 50,
+        "rms_mm": 1.7719991441066731,
+        "mean_signed_mm": -1.7397280705357334,
+        "p95_absolute_mm": 2.244558799858525,
+        "max_absolute_mm": 2.3903113708607844,
+        "lidar_cross_window_mm": [
+          -61.54421,
+          -33.295845
+        ],
+        "median_fixture_xyz_mm": [
+          139.88108858035017,
+          118.3927132997346,
+          39.67847164258283
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A06",
+        "surface": "reference_strip",
+        "count": 18,
+        "rms_mm": 0.3847939665228243,
+        "mean_signed_mm": -0.21742517950737297,
+        "p95_absolute_mm": 0.6086980763390176,
+        "max_absolute_mm": 0.7458368585269026,
+        "lidar_cross_window_mm": [
+          -1.8604003,
+          8.492213
+        ],
+        "median_fixture_xyz_mm": [
+          89.98401365588262,
+          118.78442975489443,
+          2.5919754826294716
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A07",
+        "surface": "falling_ramp",
+        "count": 45,
+        "rms_mm": 0.876235374605651,
+        "mean_signed_mm": -0.7679404359551241,
+        "p95_absolute_mm": 1.4178746443193884,
+        "max_absolute_mm": 1.635091132749574,
+        "lidar_cross_window_mm": [
+          -42.620373,
+          -17.310186
+        ],
+        "median_fixture_xyz_mm": [
+          199.4601425580649,
+          123.45631915141435,
+          37.235269696293
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A07",
+        "surface": "rising_ramp",
+        "count": 47,
+        "rms_mm": 2.8831807142824513,
+        "mean_signed_mm": -2.8517670251124345,
+        "p95_absolute_mm": 3.4205902416237275,
+        "max_absolute_mm": 3.4544377402279873,
+        "lidar_cross_window_mm": [
+          16.627945,
+          42.929504
+        ],
+        "median_fixture_xyz_mm": [
+          139.72808195884494,
+          119.29976673898612,
+          38.718424039634854
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "A07",
+        "surface": "reference_strip",
+        "count": 16,
+        "rms_mm": 0.7320072553354864,
+        "mean_signed_mm": 0.6532216250610388,
+        "p95_absolute_mm": 1.100621156505043,
+        "max_absolute_mm": 1.150438886193753,
+        "lidar_cross_window_mm": [
+          74.48753,
+          83.491066
+        ],
+        "median_fixture_xyz_mm": [
+          91.18067858850026,
+          118.96318723958542,
+          3.5710465420634963
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B01",
+        "surface": "falling_ramp",
+        "count": 46,
+        "rms_mm": 4.02475924867026,
+        "mean_signed_mm": -3.9504577360473614,
+        "p95_absolute_mm": 5.341177434116072,
+        "max_absolute_mm": 5.632308201108656,
+        "lidar_cross_window_mm": [
+          58.421265,
+          84.78696
+        ],
+        "median_fixture_xyz_mm": [
+          191.78015563785038,
+          79.65982613569622,
+          46.8247334024598
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B01",
+        "surface": "rising_ramp",
+        "count": 48,
+        "rms_mm": 0.7629662836223612,
+        "mean_signed_mm": -0.6096253120870857,
+        "p95_absolute_mm": 1.205555552054811,
+        "max_absolute_mm": 1.242288122219327,
+        "lidar_cross_window_mm": [
+          115.468506,
+          142.5759
+        ],
+        "median_fixture_xyz_mm": [
+          139.8294448603826,
+          103.68323001599404,
+          36.496768765879544
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B01",
+        "surface": "reference_strip",
+        "count": 10,
+        "rms_mm": 2.6717870303388027,
+        "mean_signed_mm": -2.6105205292196567,
+        "p95_absolute_mm": 3.4797402410682814,
+        "max_absolute_mm": 3.6821349263144336,
+        "lidar_cross_window_mm": [
+          190.44464,
+          196.69278
+        ],
+        "median_fixture_xyz_mm": [
+          82.42271493262098,
+          132.6875224033933,
+          0.39121169518111154
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B02",
+        "surface": "rising_ramp",
+        "count": 36,
+        "rms_mm": 0.9574946353109298,
+        "mean_signed_mm": 0.7774964514673315,
+        "p95_absolute_mm": 1.6201367974752965,
+        "max_absolute_mm": 1.7183086295186953,
+        "lidar_cross_window_mm": [
+          -193.53146,
+          -173.41447
+        ],
+        "median_fixture_xyz_mm": [
+          134.53540514680094,
+          209.15424936232188,
+          69.17543080040616
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B02",
+        "surface": "reference_strip",
+        "count": 17,
+        "rms_mm": 0.6503475077587395,
+        "mean_signed_mm": 0.07252638672709649,
+        "p95_absolute_mm": 1.1132397622119055,
+        "max_absolute_mm": 1.1736333234495326,
+        "lidar_cross_window_mm": [
+          -143.9284,
+          -133.52045
+        ],
+        "median_fixture_xyz_mm": [
+          92.07334663687553,
+          200.95421752382006,
+          3.1370062283448448
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B03",
+        "surface": "falling_ramp",
+        "count": 53,
+        "rms_mm": 0.8592216391598959,
+        "mean_signed_mm": 0.4188714902746898,
+        "p95_absolute_mm": 1.6564321063964291,
+        "max_absolute_mm": 1.8363481332605995,
+        "lidar_cross_window_mm": [
+          165.1059,
+          198.5023
+        ],
+        "median_fixture_xyz_mm": [
+          200.8653515014026,
+          141.85289824197918,
+          32.80182884541389
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B03",
+        "surface": "rising_ramp",
+        "count": 67,
+        "rms_mm": 2.034769047573834,
+        "mean_signed_mm": 1.9397703948686227,
+        "p95_absolute_mm": 2.8523898920746973,
+        "max_absolute_mm": 3.131696873284503,
+        "lidar_cross_window_mm": [
+          245.5915,
+          284.48395
+        ],
+        "median_fixture_xyz_mm": [
+          136.6659710372782,
+          194.91532534881728,
+          66.36740426402203
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B04",
+        "surface": "falling_ramp",
+        "count": 29,
+        "rms_mm": 1.1172859076447192,
+        "mean_signed_mm": 0.7411426398638743,
+        "p95_absolute_mm": 2.1469541657804916,
+        "max_absolute_mm": 2.3497487366643717,
+        "lidar_cross_window_mm": [
+          -238.81459,
+          -220.08263
+        ],
+        "median_fixture_xyz_mm": [
+          204.2195223701958,
+          199.08279929906766,
+          16.49267444583667
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B04",
+        "surface": "rising_ramp",
+        "count": 48,
+        "rms_mm": 0.9672837115528155,
+        "mean_signed_mm": 0.8704233079458774,
+        "p95_absolute_mm": 1.526440527601664,
+        "max_absolute_mm": 1.6973637939135888,
+        "lidar_cross_window_mm": [
+          -162.57693,
+          -135.578
+        ],
+        "median_fixture_xyz_mm": [
+          136.89282653155533,
+          152.3592621681227,
+          52.72939960906298
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "B04",
+        "surface": "reference_strip",
+        "count": 19,
+        "rms_mm": 1.2223566226003355,
+        "mean_signed_mm": 1.0479582841014459,
+        "p95_absolute_mm": 2.0579650065555195,
+        "max_absolute_mm": 2.136497649301264,
+        "lidar_cross_window_mm": [
+          -100.74433,
+          -89.2967
+        ],
+        "median_fixture_xyz_mm": [
+          90.64944462350479,
+          127.8275532688585,
+          3.8922152982684377
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "C01",
+        "surface": "falling_ramp",
+        "count": 36,
+        "rms_mm": 1.7355709053635016,
+        "mean_signed_mm": 1.7056308455574207,
+        "p95_absolute_mm": 2.178499869596271,
+        "max_absolute_mm": 2.265778623450198,
+        "lidar_cross_window_mm": [
+          -75.988,
+          -54.098404
+        ],
+        "median_fixture_xyz_mm": [
+          196.76499577449255,
+          155.50184368673786,
+          30.330966921857723
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "C01",
+        "surface": "rising_ramp",
+        "count": 49,
+        "rms_mm": 1.7590876403487516,
+        "mean_signed_mm": 1.7499131746467462,
+        "p95_absolute_mm": 1.8625205735413468,
+        "max_absolute_mm": 1.8995931067392275,
+        "lidar_cross_window_mm": [
+          -17.940601,
+          10.72324
+        ],
+        "median_fixture_xyz_mm": [
+          135.4275365808802,
+          144.57023089358876,
+          50.997494600232955
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "C01",
+        "surface": "reference_strip",
+        "count": 13,
+        "rms_mm": 0.7084481354107104,
+        "mean_signed_mm": -0.5680590919804387,
+        "p95_absolute_mm": 1.0124178069811494,
+        "max_absolute_mm": 1.0237677453680418,
+        "lidar_cross_window_mm": [
+          42.028584,
+          49.790863
+        ],
+        "median_fixture_xyz_mm": [
+          86.59321107496238,
+          148.04251303973973,
+          2.027838977831639
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "C03",
+        "surface": "falling_ramp",
+        "count": 36,
+        "rms_mm": 0.2970750478133839,
+        "mean_signed_mm": -0.07240336522811892,
+        "p95_absolute_mm": 0.47503156204046276,
+        "max_absolute_mm": 0.5086339951008159,
+        "lidar_cross_window_mm": [
+          -251.47263,
+          -232.52322
+        ],
+        "median_fixture_xyz_mm": [
+          195.32760758546107,
+          115.77812479215154,
+          40.16768885974731
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "C03",
+        "surface": "rising_ramp",
+        "count": 51,
+        "rms_mm": 1.895774887727997,
+        "mean_signed_mm": 1.7577475464012373,
+        "p95_absolute_mm": 2.7114071648885965,
+        "max_absolute_mm": 2.981486045490473,
+        "lidar_cross_window_mm": [
+          -210.59114,
+          -183.30675
+        ],
+        "median_fixture_xyz_mm": [
+          146.62051003744702,
+          115.16134749948046,
+          42.48424274742095
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "C03",
+        "surface": "reference_strip",
+        "count": 19,
+        "rms_mm": 1.2416607780796916,
+        "mean_signed_mm": -0.7731522791570496,
+        "p95_absolute_mm": 2.1184598562050545,
+        "max_absolute_mm": 2.227260871638037,
+        "lidar_cross_window_mm": [
+          -149.53976,
+          -138.41527
+        ],
+        "median_fixture_xyz_mm": [
+          70.5547098451912,
+          116.99047292096165,
+          2.331442925029812
+        ],
+        "maximum_outside_reported_surface_mm": 9.97377828189542
+      },
+      {
+        "pose": "D01",
+        "surface": "falling_ramp",
+        "count": 25,
+        "rms_mm": 0.7079828186384343,
+        "mean_signed_mm": -0.6140560147656096,
+        "p95_absolute_mm": 1.1746701202796583,
+        "max_absolute_mm": 1.1965990785098435,
+        "lidar_cross_window_mm": [
+          -113.63966,
+          -86.44514
+        ],
+        "median_fixture_xyz_mm": [
+          199.941508538504,
+          166.57336705342075,
+          24.924890402225216
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "D01",
+        "surface": "rising_ramp",
+        "count": 25,
+        "rms_mm": 0.7306917193417738,
+        "mean_signed_mm": -0.09202070359463005,
+        "p95_absolute_mm": 1.2469517105774235,
+        "max_absolute_mm": 1.296707229586448,
+        "lidar_cross_window_mm": [
+          -50.52319,
+          -24.159595
+        ],
+        "median_fixture_xyz_mm": [
+          139.44479798725183,
+          163.510608622378,
+          54.89990345607971
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "D01",
+        "surface": "reference_strip",
+        "count": 6,
+        "rms_mm": 5.267045745721299,
+        "mean_signed_mm": 5.264627778246006,
+        "p95_absolute_mm": 5.474260850855833,
+        "max_absolute_mm": 5.494853077752447,
+        "lidar_cross_window_mm": [
+          6.782329,
+          12.5597315
+        ],
+        "median_fixture_xyz_mm": [
+          88.77526991148935,
+          163.88174681170312,
+          8.175568332832913
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      }
+    ]
+  },
+  "held_out": {
+    "overall": {
+      "count": 54,
+      "rms_mm": 4.200267674134007,
+      "mean_signed_mm": -3.2663210560667117,
+      "p95_absolute_mm": 5.941054903754868,
+      "max_absolute_mm": 6.476156703505943
+    },
+    "by_pose": {
+      "E02": {
+        "count": 54,
+        "rms_mm": 4.200267674134007,
+        "mean_signed_mm": -3.2663210560667117,
+        "p95_absolute_mm": 5.941054903754868,
+        "max_absolute_mm": 6.476156703505943,
+        "tag_reprojection_rms_px": 0.5302730408545356
+      }
+    },
+    "by_surface": [
+      {
+        "pose": "E02",
+        "surface": "falling_ramp",
+        "count": 23,
+        "rms_mm": 5.3649339279858825,
+        "mean_signed_mm": -5.341117311727727,
+        "p95_absolute_mm": 6.367001193222856,
+        "max_absolute_mm": 6.476156703505943,
+        "lidar_cross_window_mm": [
+          -79.96974,
+          -55.90179
+        ],
+        "median_fixture_xyz_mm": [
+          208.32938472321695,
+          83.29656943698915,
+          44.052513300817964
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "E02",
+        "surface": "rising_ramp",
+        "count": 22,
+        "rms_mm": 3.3730990112640518,
+        "mean_signed_mm": -3.2936009031677558,
+        "p95_absolute_mm": 4.580531238035327,
+        "max_absolute_mm": 4.714775507828032,
+        "lidar_cross_window_mm": [
+          -11.210977,
+          12.157052
+        ],
+        "median_fixture_xyz_mm": [
+          142.09094707536474,
+          103.18346313416649,
+          33.69354175657778
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      },
+      {
+        "pose": "E02",
+        "surface": "reference_strip",
+        "count": 9,
+        "rms_mm": 2.1179659789739858,
+        "mean_signed_mm": 2.1026201124251007,
+        "p95_absolute_mm": 2.458646506906406,
+        "max_absolute_mm": 2.4945138823016717,
+        "lidar_cross_window_mm": [
+          43.15086,
+          52.12583
+        ],
+        "median_fixture_xyz_mm": [
+          95.27584666910832,
+          116.08878929918217,
+          5.0125484136319365
+        ],
+        "maximum_outside_reported_surface_mm": 0.0
+      }
+    ]
+  },
+  "sensitivity": {
+    "nominal_tags_nominal_gap": {
+      "translation_delta_camera_mm": [
+        2.522768030402874,
+        21.21538444443894,
+        -3.818550715242779
+      ],
+      "translation_delta_norm_mm": 21.70341505905109,
+      "relative_rotation_deg": 2.0335441951724627,
+      "T_camera_from_lidar_4x4_m": [
+        [
+          0.9987390321650602,
+          0.029093504957156544,
+          -0.04091348920963553,
+          0.006525415002227365
+        ],
+        [
+          -0.027920977322286506,
+          0.9991910057146098,
+          0.028943965250031227,
+          0.09178179833826382
+        ],
+        [
+          0.04172247182715111,
+          -0.02776512323643747,
+          0.9987433770875771,
+          -0.09233975011872907
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "held_out_rms_mm": 13.042265110771561
+    },
+    "adjusted_tags_nominal_gap": {
+      "translation_delta_camera_mm": [
+        0.579120607302058,
+        -1.173054808759943,
+        0.8859978229259298
+      ],
+      "translation_delta_norm_mm": 1.5800096216119124,
+      "relative_rotation_deg": 0.4324691903695389,
+      "T_camera_from_lidar_4x4_m": [
+        [
+          0.9988647079696027,
+          0.022362419933119042,
+          -0.042062065421649,
+          0.004581767579126548
+        ],
+        [
+          -0.019761739245600672,
+          0.9979261664683956,
+          0.06126042719146505,
+          0.06939335908506493
+        ],
+        [
+          0.04334476709810686,
+          -0.060359659147701826,
+          0.9972351491562981,
+          -0.08763520158056036
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "held_out_rms_mm": 5.041830357826737
+    },
+    "alternate_camera_intrinsics": {
+      "translation_delta_camera_mm": [
+        1.171150580379745,
+        3.156540244240233,
+        3.0510318650198514
+      ],
+      "translation_delta_norm_mm": 4.543581784979612,
+      "relative_rotation_deg": 0.33939499869115947,
+      "T_camera_from_lidar_4x4_m": [
+        [
+          0.9991343484830374,
+          0.014536746150700622,
+          -0.03897738694071922,
+          0.005173797552204235
+        ],
+        [
+          -0.0123729562769338,
+          0.9983991108629592,
+          0.05519171478602433,
+          0.07372295413806511
+        ],
+        [
+          0.03971729641284189,
+          -0.05466167248998939,
+          0.9977147076826379,
+          -0.08547016753846644
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "held_out_rms_mm": 3.2338054354620076
+    },
+    "range_bias_-5_mm": {
+      "translation_delta_camera_mm": [
+        -0.9821282032058427,
+        0.7875214346167496,
+        4.862391804738337
+      ],
+      "translation_delta_norm_mm": 5.022710411749785,
+      "relative_rotation_deg": 0.1532313014695461
+    },
+    "range_bias_+5_mm": {
+      "translation_delta_camera_mm": [
+        0.9826198518864624,
+        -0.7771097692733662,
+        -4.865344999680616
+      ],
+      "translation_delta_norm_mm": 5.024044519382631,
+      "relative_rotation_deg": 0.14998346309944324
+    }
+  },
+  "lidar_fit_leave_one_pose_out_with_tag_template_fixed": {
+    "A01": {
+      "translation_delta_camera_mm": [
+        0.3484334032015912,
+        -0.09047607080412945,
+        0.2521703592216795
+      ],
+      "translation_delta_norm_mm": 0.4395243405373443,
+      "relative_rotation_deg": 0.027239654984797704,
+      "omitted_pose_rms_mm": 2.1070140114105533
+    },
+    "A02": {
+      "translation_delta_camera_mm": [
+        0.014051344898887486,
+        -0.8566819898649953,
+        0.28739476379948314
+      ],
+      "translation_delta_norm_mm": 0.9037130198862225,
+      "relative_rotation_deg": 0.10503630987314154,
+      "omitted_pose_rms_mm": 3.3030302307487185
+    },
+    "A03": {
+      "translation_delta_camera_mm": [
+        -0.4610148869627073,
+        0.8060069823987845,
+        -0.21596529140093423
+      ],
+      "translation_delta_norm_mm": 0.9533220802890924,
+      "relative_rotation_deg": 0.10596651380481827,
+      "omitted_pose_rms_mm": 1.4879646882396138
+    },
+    "A05": {
+      "translation_delta_camera_mm": [
+        -0.8408666096454023,
+        0.5486057978673955,
+        -0.3343003393837165
+      ],
+      "translation_delta_norm_mm": 1.0581973793117914,
+      "relative_rotation_deg": 0.09294463373752265,
+      "omitted_pose_rms_mm": 3.0369967877419755
+    },
+    "A06": {
+      "translation_delta_camera_mm": [
+        -0.0020105349632730807,
+        1.2619266658748813,
+        -0.0019078962308753944
+      ],
+      "translation_delta_norm_mm": 1.261929709756039,
+      "relative_rotation_deg": 0.09400190222242123,
+      "omitted_pose_rms_mm": 1.6178927071232152
+    },
+    "A07": {
+      "translation_delta_camera_mm": [
+        0.21134185155637475,
+        0.40589076923983214,
+        0.1892232832491345
+      ],
+      "translation_delta_norm_mm": 0.4951950582315635,
+      "relative_rotation_deg": 0.06191148320798319,
+      "omitted_pose_rms_mm": 2.1913959678090875
+    },
+    "B01": {
+      "translation_delta_camera_mm": [
+        0.8386149895229762,
+        -1.7614662335634392,
+        0.4001672903287954
+      ],
+      "translation_delta_norm_mm": 1.9915251072697728,
+      "relative_rotation_deg": 0.3255811174694053,
+      "omitted_pose_rms_mm": 3.5130742354605906
+    },
+    "B02": {
+      "translation_delta_camera_mm": [
+        0.3922929220160345,
+        -0.401551214386501,
+        -0.03859640807809228
+      ],
+      "translation_delta_norm_mm": 0.5626960077659009,
+      "relative_rotation_deg": 0.2042218312549418,
+      "omitted_pose_rms_mm": 1.161773264383581
+    },
+    "B03": {
+      "translation_delta_camera_mm": [
+        -1.8749655304955257,
+        -0.3458502735222595,
+        -0.3440801078516813
+      ],
+      "translation_delta_norm_mm": 1.937394970794808,
+      "relative_rotation_deg": 0.3483461826957082,
+      "omitted_pose_rms_mm": 2.6396060178441387
+    },
+    "B04": {
+      "translation_delta_camera_mm": [
+        0.3333264106023863,
+        0.004646222233915864,
+        -0.09319233572470864
+      ],
+      "translation_delta_norm_mm": 0.34613999310097693,
+      "relative_rotation_deg": 0.11557083308529773,
+      "omitted_pose_rms_mm": 1.4344531823977078
+    },
+    "C01": {
+      "translation_delta_camera_mm": [
+        -0.1996439555497047,
+        0.42543229214321343,
+        -0.22178529032632355
+      ],
+      "translation_delta_norm_mm": 0.5196528256354358,
+      "relative_rotation_deg": 0.023373539428509043,
+      "omitted_pose_rms_mm": 1.8518796624956673
+    },
+    "C03": {
+      "translation_delta_camera_mm": [
+        3.4296741903709673,
+        -0.70484722281752,
+        0.06981932399683899
+      ],
+      "translation_delta_norm_mm": 3.50204931398941,
+      "relative_rotation_deg": 0.09464514275746136,
+      "omitted_pose_rms_mm": 2.460744852630161
+    },
+    "D01": {
+      "translation_delta_camera_mm": [
+        -1.819760157021722,
+        144.04112213783964,
+        6.382661940640844
+      ],
+      "translation_delta_norm_mm": 144.193948441693,
+      "relative_rotation_deg": 12.602211165261954,
+      "omitted_pose_rms_mm": 37.29799128671644
+    }
+  },
+  "assumptions": [
+    "The reported ramp endpoints share a height datum with the reported tag-platform height. The reference strip height in that datum is estimated from the training poses.",
+    "The tag 7 correction is an estimate relative to fixed tag 6 and the reported geometry.",
+    "Samples come from reviewed surface interiors. The fit uses spaced group medians and the metrics use all accepted median first-return beams in those regions.",
+    "The held-out camera pose uses its camera images and the training-derived tag template. Its LiDAR points are used for evaluation.",
+    "Plane residuals describe this bench test. The horizontal and vertical lever arm sensitivity should be considered before using the model for operational-height measurements."
+  ]
+}

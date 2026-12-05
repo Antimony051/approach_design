@@ -4,6 +4,8 @@ Lead: **Aalok Uprety**. Charter support: **Shisir Baral**. Requirements: **PC1�
 
 Updated November 16, 2026. **Status: post-flight workflow and independent geometry/image branches selected in SRC-034 §3.3.5; execution platform and models remain open.**
 
+The [PaveWatch processing pipeline](pipeline/README.md) runs Collection V2 replay, camera–LiDAR alignment, detection, and local review. Its guide covers setup, calibration, verification, and experimental tools.
+
 ## Required function
 
 Validate referenced observations, reconstruct pavement geometry in one documented frame, identify geometry/visible concerns, preserve uncertainty/gaps, and export inspectable findings. A current survey stands on its own; earlier-survey comparison is optional.

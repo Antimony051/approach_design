@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaveWatch scan review</title>
+<style>
+:root { color-scheme: dark; --bg:#10191b; --panel:#182426; --edge:#304244; --text:#eef5ef;
+  --muted:#a7bcb6; --accent:#8fddc3; --white:#e3efe4; --high:#f08d48; --low:#4689dc;
+  font: 16px/1.45 system-ui, sans-serif; }
+* { box-sizing:border-box; }
+[hidden] { display:none!important; }
+body { background:var(--bg); color:var(--text); margin:0; }
+main { max-width:1440px; margin:auto; padding:32px clamp(16px,4vw,56px) 60px; }
+header { display:flex; flex-wrap:wrap; align-items:end; gap:12px 42px; justify-content:space-between;
+  border-bottom:1px solid var(--edge); padding-bottom:21px; }
+.kicker { color:var(--accent); font-size:.82rem; font-weight:650; letter-spacing:.08em; text-transform:uppercase; }
+h1 { font-size:clamp(1.8rem,4vw,3rem); line-height:1.14; margin:5px 0 8px; letter-spacing:-.04em; }
+h2 { font-size:1.15rem; letter-spacing:-.015em; margin:0 0 6px; }
+h3 { font-size:1rem; margin:0; }
+p { margin:0; }
+.muted, figcaption { color:var(--muted); font-size:.88rem; }
+a { color:var(--accent); }
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.downloads { display:flex; gap:16px; flex-wrap:wrap; font-size:.87rem; }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin:18px 0; }
+.metric { border:1px solid var(--edge); background:var(--panel); padding:13px 15px; border-radius:8px; }
+.metric strong { display:block; font-size:1.2rem; line-height:1.3; font-variant-numeric:tabular-nums; }
+.metric span { color:var(--muted); font-size:.82rem; }
+section { background:var(--panel); border:1px solid var(--edge); border-radius:10px; padding:17px; margin-top:14px; }
+.controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin:13px 0; }
+label { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:.86rem; }
+select, button { font:inherit; font-size:.86rem; color:var(--text); border:1px solid #527171;
+  background:#213233; border-radius:5px; padding:5px 9px; cursor:pointer; }
+button:hover, select:hover { background:#294142; }
+.scrubber { display:flex; gap:10px; flex:1 1 240px; min-width:180px; }
+input[type=range] { accent-color:var(--accent); min-width:90px; flex:1; }
+.panes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+figure { margin:0; }
+canvas { width:100%; height:240px; display:block; }
+canvas.timeline { height:174px; }
+canvas.profile { height:236px; }
+canvas[data-map] { cursor:crosshair; }
+.legend { display:flex; gap:8px; flex-wrap:wrap; align-items:center; color:var(--muted);
+  font-size:.8rem; margin:6px 0 0; }
+.ramp { width:min(200px,34vw); height:10px; background:linear-gradient(90deg,var(--low),var(--white),var(--high));
+  border:1px solid #68817c; border-radius:4px; }
+.empty { margin-left:10px; display:inline-block; width:11px; height:11px; background:#10191b; border:1px solid var(--edge); }
+#sample, #hover { color:var(--muted); font-size:.86rem; min-height:1.45em; font-variant-numeric:tabular-nums; }
+.key { white-space:nowrap; }
+.key::before { content:""; display:inline-block; width:11px; height:3px; vertical-align:middle;
+  margin-right:5px; background:var(--stroke); }
+.camera-image { position:relative; width:min(100%,480px); background:var(--bg); margin:7px 0; }
+.camera-image img { width:100%; height:auto; display:block; }
+.image-mask { position:absolute; border:1px dashed #f8d69a; background:#18242655; pointer-events:none; }
+#image-note { min-height:1.5em; }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; text-align:left; font-size:.86rem; }
+th,td { padding:7px 9px 7px 0; border-bottom:1px solid var(--edge); white-space:nowrap; }
+th { color:var(--muted); font-weight:600; }
+.scroll { overflow-x:auto; }
+#findings { margin-top:10px; }
+details { border-top:1px solid var(--edge); padding-top:9px; margin-top:12px; }
+summary { cursor:pointer; color:var(--accent); font-size:.9rem; }
+#sources { margin-top:5px; overflow-wrap:anywhere; }
+@media(max-width:800px) { .panes { grid-template-columns:1fr; gap:10px; } main { padding-top:20px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="kicker">PaveWatch · Scan review</div>
+    <h1 id="title"></h1>
+    <p class="muted" id="subtitle"></p>
+  </div>
+  <nav class="downloads" aria-label="Export files">
+    <a href="surface.npz">Corrected data</a>
+    <a href="scan_trace.csv">Scan trace</a>
+    <a href="candidates.csv">Candidate CSV</a>
+    <a href="summary.json">Run summary</a>
+    <a href="flow_pairs.csv" id="flow-export" hidden>Flow pairs</a>
+  </nav>
+</header>
+<div id="metrics" class="metrics" aria-label="Run metrics"></div>
+<section aria-labelledby="maps-title">
+  <h2 id="maps-title">LiDAR height comparison</h2>
+  <p class="muted" id="height-description"></p>
+  <div class="controls">
+    <label>View
+      <select id="window"><option value="0">Full run</option><option value="30">30 s</option>
+        <option value="10">10 s</option><option value="3">3 s</option></select>
+    </label>
+    <label>Height scale
+      <select id="span"><option value="30">±30 mm</option><option value="60" selected>±60 mm</option>
+        <option value="120">±120 mm</option><option value="240">±240 mm</option></select>
+    </label>
+    <label>Right map
+      <select id="layer"><option value="corrected">Corrected height</option>
+        <option value="residual">Local surface deviation</option></select>
+    </label>
+    <label class="scrubber">Selected scan
+      <input id="scan" type="range" min="0" value="0" step="1" aria-label="Selected scan">
+    </label>
+  </div>
+  <div class="panes">
+    <figure><h3>Single height reference</h3>
+      <canvas data-map="raw" id="raw-map" aria-label="Raw elevation with a single run-wide vertical offset"></canvas></figure>
+    <figure><h3 id="right-title">Local height correction</h3>
+      <canvas data-map="corrected" id="corrected-map" aria-label="Corrected elevation with unsupported returns left blank"></canvas></figure>
+  </div>
+  <div class="legend"><span id="legend-low"></span><span class="ramp"></span><span id="legend-high"></span>
+    <span class="empty"></span><span>Gap or screened return</span></div>
+  <p id="hover" aria-live="off"></p>
+</section>
+<section aria-labelledby="trace-title">
+  <h2 id="trace-title">Scan profile and height reference</h2>
+  <p id="sample" aria-live="polite"></p>
+  <div class="panes">
+    <figure><h3>Selected cross-section</h3>
+      <canvas class="profile" id="profile" aria-label="Raw and corrected height by cross-track position"></canvas>
+      <figcaption>
+        <span class="key" style="--stroke:#d9a577">Single reference</span> ·
+        <span class="key" id="profile-label" style="--stroke:#8fddc3">Locally corrected</span>
+      </figcaption>
+    </figure>
+    <figure><h3>Distance below scanner</h3>
+      <canvas class="profile" id="reference" aria-label="Nadir return and robust pavement reference over LiDAR time"></canvas>
+      <figcaption>
+        <span class="key" style="--stroke:#d9a577">Nearest-to-zero beam</span> ·
+        <span class="key" style="--stroke:#8fddc3">Screened height reference</span>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+<section id="camera-panel" hidden aria-labelledby="camera-title">
+  <h2 id="camera-title">Camera motion</h2>
+  <p class="muted" id="flow-description"></p>
+  <label id="flow-units" hidden>Velocity
+    <select id="flow-mode"><option value="px_s">Scene flow (px/s)</option>
+      <option value="mps">Planar camera motion (m/s)</option>
+      <option value="forward_mps">Forward component (m/s)</option></select>
+  </label>
+  <div class="panes">
+    <div>
+      <canvas class="timeline" id="flow-chart" aria-label="Accepted camera flow pairs over time"></canvas>
+      <figure id="deskew-panel" hidden>
+        <h3>Selected scan’s forward correction</h3>
+        <canvas class="timeline" id="deskew" aria-label="Along-track shift by measured beam time"></canvas>
+        <figcaption id="deskew-note"></figcaption>
+      </figure>
+    </div>
+    <figure id="camera-evidence" hidden>
+      <h3>Camera frame near the selected scan</h3>
+      <div class="camera-image" id="image-overlay">
+        <img id="source-image" alt="Original camera image near the selected LiDAR scan" hidden>
+      </div>
+      <figcaption id="image-note"></figcaption>
+    </figure>
+  </div>
+</section>
+<section aria-labelledby="candidates-title">
+  <h2 id="candidates-title">Surface review candidates</h2>
+  <p class="muted" id="candidates-note"></p>
+  <div class="scroll" id="findings"></div>
+  <details>
+    <summary>Run provenance</summary>
+    <p class="muted" id="sources"></p>
+  </details>
+</section>
+</main>
+<script>
+"use strict";
+const data = /* REPORT_DATA */;
+const $ = id => document.getElementById(id);
+const number = (value, places=1) => Number.isFinite(value) ? value.toFixed(places) : "—";
+const text = (id, value) => { $(id).textContent = value; };
+const fmt = (value, unit, places=1) => Number.isFinite(value) ? number(value, places) + " " + unit : "unavailable";
+const readGrid = encoded => {
+  const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  const grid = new Int16Array(bytes.length / 2);
+  for (let i=0; i<grid.length; i++) grid[i] = view.getInt16(2*i, true);
+  return grid;
+};
+const raw = readGrid(data.raw);
+const maps = {raw, corrected:readGrid(data.corrected), residual:readGrid(data.residual)};
+const deskew = data.deskew ? readGrid(data.deskew) : null;
+const times = data.times, cross = data.cross, nCross = cross.length;
+const background = "#10191b", gridLine = "#354b4a";
+const warm = "#d9a577", mint = "#8fddc3", axisText = "#b4c8c0";
+const margin = {left:64, right:17, top:9, bottom:34};
+const statusNames = {center:"nadir accepted", shoulders:"shoulder fallback", interpolated:"short gap estimate",
+                     near_rejected:"near return rejected", missing:"reference unavailable"};
+let selected = 0;
+const dataEnd = times.at(-1) || 0.001;
+let windowSize = 0;
+let scale = Number($("span").value);
+text("title", data.title);
+document.title = data.title + " · PaveWatch";
+text("subtitle", data.input_kind + " · " + fmt(data.elapsed_s,"s") + " · " +
+     (data.input_kind === "quicklook PLY" ? "Time recovered from the original export" : "LiDAR acquisition timeline"));
+text("height-description", "Both maps use the same color scale. The left uses the median accepted clearance across the run. " +
+     "The right uses a screened nadir reference and blanks near returns. " +
+     (data.height.beam_corrected_returns > 0 ? "Beam timing refines the vertical correction." : "Each saved scan shares one height reference."));
+text("sources", "Input " + data.input + ". " + data.fusion.geometry + ". Station " + data.fusion.station_source +
+     ". " + (data.fusion.timing_evidence || "Camera–LiDAR alignment evidence unavailable."));
+const metrics = [
+  [data.scans.toLocaleString(), "Saved scan rows"],
+  [number(100*data.height.reference_coverage,1)+"%", "Height reference coverage"],
+  [fmt(data.scan_timing.sweep_p50_ms,"ms",2), "Beam sweep within ±"+data.scan_timing.angle_half_width_deg+"°"],
+[data.fusion.station_rows.toLocaleString(), "Scans with forward station"],
+];
+for (const [value,label] of metrics) {
+  const block = document.createElement("div"); block.className = "metric";
+  const big = document.createElement("strong"), caption = document.createElement("span");
+  big.textContent = value; caption.textContent = label;
+  block.append(big, caption); $("metrics").append(block);
+}
+if (data.flow) {
+  $("camera-panel").hidden = false; $("flow-export").hidden = false;
+  text("flow-description", data.camera.flow_valid_pairs+" of "+data.camera.pair_count+" pairs passed image fit. " +
+       data.camera.status + ". " + data.camera.height_source +
+       (data.camera.metric_valid_pairs ? " · " + data.camera.metric_valid_pairs + " scaled pairs." : "."));
+  if (data.camera.metric_valid_pairs) {
+    $("flow-units").hidden = false;
+    $("flow-mode").options[2].disabled = !data.flow.forward_mps.some(Number.isFinite);
+    if (data.flow.common_time) $("flow-mode").value = "mps";
+  }
+  if(deskew) $("deskew-panel").hidden = false;
+  if(data.flow.frame_evidence?.times.length) {
+    $("camera-evidence").hidden = false;
+    for(const [x0,y0,x1,y1] of (data.camera.excluded_image_regions || [])) {
+      const box = document.createElement("div"); box.className = "image-mask";
+      Object.assign(box.style, {left:100*x0+"%", top:100*y0+"%", width:100*(x1-x0)+"%", height:100*(y1-y0)+"%"});
+      $("image-overlay").append(box);
+    }
+  }
+}
+
+function nearest(sorted, value) {
+  let lo=0, hi=sorted.length-1;
+  while (lo<hi) {
+    const k = (lo+hi)>>1;
+    if (sorted[k]<value) lo=k+1; else hi=k;
+  }
+  return lo>0 && value-sorted[lo-1] < sorted[lo]-value ? lo-1 : lo;
+}
+function range() {
+  const w = Math.min(windowSize || dataEnd, dataEnd);
+  const left = Math.max(0, Math.min(times[selected]-w/2, dataEnd-w));
+  return [left,left+w];
+}
+function canvasBox(id) {
+  const canvas = $(id), ratio = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(140,canvas.clientWidth), h = canvas.clientHeight || 175;
+  canvas.width = Math.round(w*ratio); canvas.height = Math.round(h*ratio);
+  const ctx = canvas.getContext("2d"); ctx.scale(ratio,ratio);
+  return {ctx,w,h,pw:w-margin.left-margin.right,ph:h-margin.top-margin.bottom};
+}
+function axes(box, limits, unitX, unitY, yDecimals) {
+  const {ctx,w,h,pw,ph} = box, [x0,x1,y0,y1] = limits;
+  ctx.font = "11px system-ui";
+  ctx.strokeStyle = gridLine; ctx.fillStyle = axisText;
+  ctx.textAlign = "center";
+  const ticks = w < 370 ? 4 : 6;
+  for (let i=0;i<=ticks;i++) {
+    const x = margin.left+pw*i/ticks, v = x0+(x1-x0)*i/ticks;
+    ctx.fillText(number(v,x1-x0<5?1:0),x,h-17);
+  }
+  ctx.fillText(unitX,margin.left+pw/2,h-2);
+  ctx.textAlign="right"; ctx.textBaseline="middle";
+  for (let i=0;i<=4;i++) {
+    const y = margin.top+ph*i/4, v = y1-(y1-y0)*i/4;
+    ctx.fillText(number(v,yDecimals), margin.left-7, y);
+  }
+  ctx.strokeRect(margin.left+.5,margin.top+.5,pw,ph);
+  ctx.save();
+  ctx.translate(12,margin.top+ph/2); ctx.rotate(-Math.PI/2);
+  ctx.textAlign="center"; ctx.fillText(unitY,0,0); ctx.restore();
+}
+function color(value) {
+  if(value === -32768) return [16,25,27];
+  const t = Math.min(1,Math.abs(value)/scale);
+  const target = value<0 ? [70,137,220] : [240,141,72], neutral=[227,239,228];
+  return neutral.map((c,i)=>Math.round(c+(target[i]-c)*t));
+}
+function rasterRow(time) {
+  const row = nearest(times,time);
+  // Thin displays may decimate rows. The gap gate uses the larger effective
+  // interval only inside otherwise continuous sampled segments.
+  const cap = data.max_gap_s/2;
+  if (Math.abs(times[row]-time)>cap) return -1;
+  if (Math.abs(times[row]-time)>data.scan_interval_p50_ms/1800) {
+    const other = row+(time<times[row]?-1:1);
+    if (other>=0 && other<times.length &&
+        (Math.abs(times[other]-times[row])>data.max_gap_s ||
+        data.trace.segment[other]!==data.trace.segment[row])) return -1;
+  }
+  return row;
+}
+function drawMap(id, values, limits) {
+  const box = canvasBox(id), {ctx,pw,ph} = box, [x0,x1] = limits;
+  const width=Math.floor(pw), height=Math.floor(ph);
+  const scratch=document.createElement("canvas"); scratch.width=width; scratch.height=height;
+  const flat=scratch.getContext("2d"), bitmap=flat.createImageData(width,height);
+  const rows=Array.from({length:width},(_,x)=>rasterRow(x0+(x+.5)/width*(x1-x0)));
+  for(let y=0; y<height; y++) {
+    const col=Math.min(nCross-1,Math.floor((height-1-y)*nCross/height));
+    for(let x=0; x<width; x++) {
+      const row=rows[x], value=row<0 ? -32768 : values[row*nCross+col], k=4*(y*width+x);
+      const c=color(value);
+      bitmap.data[k]=c[0]; bitmap.data[k+1]=c[1]; bitmap.data[k+2]=c[2]; bitmap.data[k+3]=255;
+    }
+  }
+  flat.putImageData(bitmap,0,0); ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(scratch,margin.left,margin.top,pw,ph);
+  axes(box,[x0,x1,cross[0],cross.at(-1)],"LiDAR elapsed time (s)","Cross-track (m)",2);
+  mark(box,times[selected],x0,x1);
+}
+function mark(box,time,x0,x1) {
+  if (time<x0 || time>x1) return;
+  const x=margin.left+box.pw*(time-x0)/(x1-x0);
+  box.ctx.strokeStyle="#fff"; box.ctx.setLineDash([4,3]); box.ctx.beginPath();
+  box.ctx.moveTo(x,margin.top); box.ctx.lineTo(x,margin.top+box.ph); box.ctx.stroke(); box.ctx.setLineDash([]);
+}
+function linePlot(id, series, limits, unitX, unitY, yDecimals, cursor=null) {
+  const box=canvasBox(id), {ctx,pw,ph}=box, [x0,x1,y0,y1]=limits;
+  ctx.fillStyle=background; ctx.fillRect(margin.left,margin.top,pw,ph);
+  ctx.save(); ctx.beginPath(); ctx.rect(margin.left,margin.top,pw,ph); ctx.clip();
+  for (const s of series) {
+    ctx.strokeStyle=s.color; ctx.fillStyle=s.color; ctx.lineWidth=1.5;
+    ctx.beginPath(); let last=null;
+    for(let i=0;i<s.x.length;i++) {
+      const x=s.x[i], v=s.y[i];
+      if (!Number.isFinite(x) || !Number.isFinite(v) || x<x0 || x>x1) { last=null; continue; }
+      const xp=margin.left+pw*(x-x0)/(x1-x0), yp=margin.top+ph*(y1-v)/(y1-y0);
+      if (s.dots) ctx.fillRect(xp-1.25,yp-1.25,2.5,2.5);
+      else if (last === null || x-last > (s.maxGap??Infinity)) ctx.moveTo(xp,yp);
+      else ctx.lineTo(xp,yp);
+      last=x;
+    }
+    ctx.stroke();
+  }
+  ctx.restore(); axes(box,limits,unitX,unitY,yDecimals);
+  if (cursor !== null) mark(box,cursor,x0,x1);
+}
+function draw() {
+  const [left,right]=range(), ts=times[selected];
+  const layer=$("layer").value, local=layer==="residual";
+  text("right-title",local?"Local surface deviation":"Local height correction");
+  text("profile-label",local?"Deviation from cross-section baseline":"Locally corrected");
+  const rawRow=Array.from(raw.slice(selected*nCross,(selected+1)*nCross),v=>v===-32768?null:v);
+  const fixedRow=Array.from(maps[layer].slice(selected*nCross,(selected+1)*nCross),v=>v===-32768?null:v);
+  drawMap("raw-map",raw,[left,right]); drawMap("corrected-map",maps[layer],[left,right]);
+  text("legend-low",number(-scale,0)+" mm"); text("legend-high","+"+number(scale,0)+" mm");
+  const trace=data.trace;
+  text("sample",fmt(ts,"s",3)+" · "+(statusNames[trace.status[selected]] || trace.status[selected])+
+       " · reference "+fmt(trace.reference[selected],"m",3)+" · near returns screened "+trace.near[selected]+
+       (Number.isFinite(trace.station[selected]) ? " · local station "+fmt(trace.station[selected],"m",3) : ""));
+  linePlot("profile",[{x:cross,y:rawRow,color:warm},{x:cross,y:fixedRow,color:mint}],
+           [cross[0],cross.at(-1),-scale,scale],"Cross-track (m)","Height (mm)",0);
+  const shown=trace.reference.filter((v,i)=>Number.isFinite(v)&&times[i]>=left&&times[i]<=right);
+  if (!shown.length) shown.push(...trace.center.filter((v,i)=>Number.isFinite(v)&&times[i]>=left&&times[i]<=right));
+  let min=shown.length ? Math.min(...shown) : 0, max=shown.length ? Math.max(...shown) : .1;
+  const pad=Math.max(.025,(max-min)*.15); min-=pad; max+=pad;
+  linePlot("reference",[{x:times,y:trace.center,color:warm,maxGap:data.max_gap_s},
+                         {x:times,y:trace.reference,color:mint,maxGap:data.max_gap_s}],
+           [left,right,min,max],"LiDAR elapsed time (s)","Depth (m)",2,ts);
+  if (data.flow) {
+    const flow=data.flow, mode=$("flow-mode").value;
+    const end=flow.time_s.filter(Number.isFinite).at(-1) || .001;
+    const [l,r]=flow.same_timeline?[left,right]:[0,Math.max(.001,end)];
+    const values=flow[mode].filter(Number.isFinite);
+    const n=Math.max(1,Math.abs(Math.min(...values,0)),Math.max(...values,0));
+    const yMin=mode==="forward_mps"?-n:0;
+    linePlot("flow-chart",[{x:flow.time_s,y:flow[mode],color:mint,dots:true}],[l,r,yMin,n],
+             flow.same_timeline?"LiDAR elapsed time (s)":(flow.common_time?
+             "Common elapsed time (s)":"Camera elapsed time (s)"),
+             mode==="px_s"?"Scene speed (px/s)":"Camera speed (m/s)",mode==="px_s"?0:2,
+             flow.same_timeline?ts:null);
+    const camera = flow.frame_evidence;
+    if (camera?.times.length) {
+      const time = trace.common_s[selected];
+      const i = nearest(camera.times, time);
+      const diff = camera.times[i] - time;
+      const limit = Math.min(.30,Math.max(.071,(camera.times.at(-1)-camera.times[0]) /
+                             Math.max(1,camera.times.length-1) * .65));
+      const comparable = Number.isFinite(time) && Math.abs(diff) <= limit;
+      const img = $("source-image");
+      img.hidden = !comparable;
+      if(comparable && img.getAttribute("src")!==camera.files[i]) img.setAttribute("src",camera.files[i]);
+      text("image-note",comparable?
+           fmt(diff*1000,"ms from scan",0)+" · Time association only. Dashed boxes were excluded from flow.":
+           "No camera frame in the time window for this scan.");
+    }
+    if(deskew) {
+      const shift = Array.from(deskew.slice(selected*nCross,(selected+1)*nCross),v=>v===-32768?null:v/100);
+      const supported = shift.filter(Number.isFinite);
+      const bound = Math.max(1,Math.ceil(Math.max(...supported.map(Math.abs),0)));
+      linePlot("deskew",[{x:cross,y:cross.map(()=>0),color:warm},{x:cross,y:shift,color:mint}],
+               [cross[0],cross.at(-1),-bound,bound],"Cross-track (m)","Forward shift (mm)",1);
+      text("deskew-note",supported.length?
+           "Relative to the center beam, using the local flow estimate.":
+           "Forward motion is unavailable at this scan.");
+    }
+  }
+}
+function select(row) {
+  selected=Math.max(0,Math.min(times.length-1,row));
+  $("scan").value=String(selected);
+  $("scan").setAttribute("aria-valuetext", fmt(times[selected],"seconds",3));
+  draw();
+}
+$("scan").max=String(times.length-1);
+$("scan").addEventListener("input",e=>select(Number(e.target.value)));
+$("window").addEventListener("change",e=>{windowSize=Number(e.target.value); draw();});
+$("span").addEventListener("change",e=>{scale=Number(e.target.value); draw();});
+$("layer").addEventListener("change",draw);
+$("flow-mode").addEventListener("change",draw);
+for (const canvas of document.querySelectorAll("[data-map]")) {
+  const eventTime=e=>{
+    const [l,r]=range(), width=canvas.clientWidth-margin.left-margin.right;
+    return l+Math.max(0,Math.min(1,(e.offsetX-margin.left)/width))*(r-l);
+  };
+  canvas.addEventListener("pointermove",e=>{
+    const row=rasterRow(eventTime(e)), match=row>=0;
+    const f=(e.offsetY-margin.top)/(canvas.clientHeight-margin.top-margin.bottom);
+    const col=Math.max(0,Math.min(nCross-1,Math.floor((1-f)*nCross)));
+    const layer=canvas.dataset.map==="raw"?"raw":$("layer").value;
+    const value=match?maps[layer][row*nCross+col]:-32768;
+    text("hover",fmt(eventTime(e),"s",3)+" · "+fmt(cross[col],"m cross-track",2)+" · "+
+         (value===-32768?"no supported return":fmt(value,"mm",0)));
+  });
+  canvas.addEventListener("pointerleave",()=>text("hover",""));
+  canvas.addEventListener("click",e=>select(nearest(times,eventTime(e))));
+}
+const screen=data.candidate_screen;
+text("candidates-note", screen.enabled?
+     screen.count+" regions beyond ±"+screen.threshold_mm+" mm from the fitted cross-section baseline. "+
+     (screen.possible_operator_regions?screen.possible_operator_regions+" are flagged as possible operator returns. ":"")+
+     "Regions can include sidewalk edges, rig tilt and objects. "+(screen.count>data.candidates.length?"The CSV includes all regions.":""):
+     "Candidate screening was disabled for this capture.");
+if(data.candidates.length) {
+  const table=document.createElement("table"), head=table.createTHead(), header=head.insertRow();
+  for(const label of ["Peak time","Observation","Peak deviation","Cross-track","Scan rows","Station","Review note"]) {
+    const th=document.createElement("th"); th.scope="col"; th.textContent=label; header.append(th);
+  }
+  const tbody=table.createTBody();
+  for(const finding of data.candidates) {
+    const row=tbody.insertRow(), button=document.createElement("button");
+    button.type="button"; button.textContent=fmt(finding.peak_time_s,"s");
+    button.addEventListener("click",()=>{
+      windowSize=10; $("window").value="10"; $("layer").value="residual";
+      select(nearest(times,finding.peak_time_s));
+      $("maps-title").scrollIntoView({block:"start"});
+    });
+    row.insertCell().append(button);
+    for(const value of [finding.kind,fmt(finding.peak_mm,"mm"),fmt(finding.peak_cross_m,"m",2),
+      String(finding.scans),Number.isFinite(finding.peak_station_m)?
+      fmt(finding.peak_station_m,"m",3)+" · seg "+finding.peak_station_segment:"—",finding.review_hint]) {
+      row.insertCell().textContent=value;
+    }
+  }
+  $("findings").append(table);
+}
+let resizeTimer;
+window.addEventListener("resize",()=>{clearTimeout(resizeTimer); resizeTimer=setTimeout(draw,70);});
+select(nearest(times, data.candidates.length ? data.candidates[0].peak_time_s : 0));
+document.documentElement.dataset.reviewReady = "true";
+</script>
+</body>
+</html>

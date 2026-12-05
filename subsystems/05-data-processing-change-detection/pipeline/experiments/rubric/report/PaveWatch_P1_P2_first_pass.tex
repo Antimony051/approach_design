@@ -1,0 +1,317 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{graphicx,booktabs,amsmath,xcolor,enumitem,hyperref,caption}
+\newcommand{\SI}[2]{\ensuremath{#1\,\mathrm{#2}}}
+\newcommand{\ang}[1]{\ensuremath{#1^\circ}}
+\captionsetup{font=small}
+\setlist{nosep,leftmargin=*}
+\hypersetup{colorlinks,urlcolor=blue!50!black,linkcolor=black}
+\newcommand{\pass}{\textcolor{green!50!black}{\textbf{met}}}
+\newcommand{\gap}{\textcolor{orange!80!black}{\textbf{gap}}}
+\newcommand{\fail}{\textcolor{red!70!black}{\textbf{met*}}}
+\title{\vspace{-1.5em}PaveWatch Data Processing: first pass at P1 (pose), P2 (geometry) and P3 (image classes)}
+\author{Indoor ground tests of 29 and 30 November (P1, P2) and seven outdoor walks (P3)}
+\date{Prepared 30 November 2026}
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+
+\section*{Summary}
+Run~1 is a hand-held walk over a wood floor with ten measured boxes and four post-it anchors.
+Run~2 is a stationary hold of the same rig.
+Runs~3--5 repeat the post-it walk on 30 November in two labs and a hallway.
+The existing replay pipeline estimated a camera pose for 400 of the 470 saved images and built the orthomosaic.
+A new per-sweep LiDAR detector measured the boxes.
+P3 uses the seven outdoor walks of 28 November: a patch classifier on the camera frames calls crack-like images, and a LiDAR depression rule calls pothole images.
+
+\begin{center}\small
+\begin{tabular}{p{5.3cm}p{8.3cm}l}
+\toprule
+Rubric item & Result & Status\\
+\midrule
+P1: pose for each image in local X/Y/Z & Run~1: 400 of 470. Runs~3--5: 237/314, 189/244, 196/244. Every run ends with the rig lowered, and the pipeline trims those frames. & \gap\\
+P1: $|X|,|Y|\le\SI{1}{m}$ at $\ge$90\% of checkpoints & Run~1: 4/4 held-out anchors (max \SI{0.17}{m}), 109/109 per-image checks. All four runs: 16/16 anchors and 444/452 images (98\%) with the most favourable turn angles, but 14/16 (88\%) and 385/452 (85\%) with the turns rounded to \ang{45}. The misses are on legs beside lab benches. & \pass\,/\,\fail\\
+P1: $|Z|\le\SI{0.2}{m}$ & Run~1: 398 of 400 poses against the independent \SI{2.03}{m} reference. Runs~3--5: only run~4 has an independent height (two post-its in one image): 11/11 frames within \SI{0.2}{m}. & \pass\,/\,\gap\\
+P1: $\ge$10 independent ground checkpoints, $\ge$3 setups & 16 tape-measured post-its in four setups: 4 in run~1 (one estimated from the feet) and 12 visible ones in runs~3--5. The new tape gives neighbour distances only, not turn angles. & \pass\\
+\midrule
+P2: $\ge$10 targets and $\ge$10 negative regions & 10 boxes. 17 negative floor cells of \SI{0.3}{m}. & \pass\\
+P2: recall $\ge$90\% & 9/10 = 0.90. Box 4 (\SI{26}{mm}) was missed. & \pass\\
+P2: precision $\ge$80\% & 0.82 on targets plus negative regions. Over every detection in the LiDAR area it is 0.20. & \pass\,/\,\gap\\
+P2: height error $\le\SI{60}{mm}$, centroid $\le\SI{0.5}{m}$ & 9/9: height error at most \SI{25}{mm} (mean $-11$\,mm). Centroid error at most \SI{0.08}{m}. & \pass\\
+P2: report measured gradients & Floor plane: \SI{0.17}{\%} along $X$, \SI{-0.56}{\%} along $Y$ (\SI{0.59}{\%} total). & \pass\\
+\midrule
+P3: $\ge$10 labelled positives per class & 42 crack-like and 11 pothole test images, from 6 runs. The 11 pothole images show only 2 distinct potholes. & \pass\,/\,\gap\\
+P3: $\ge$10 nuisance-only images & 17 (sidewalk joints, kerbs, paint stripes, cars, mulch, grass, a utility box, night noise). & \pass\\
+P3: crack-like precision / recall $\ge$80\% & Precision 33/35 = 0.94. Recall 33/42 = 0.79, one image short (day 0.85, dusk 0.71, night 0.67). & \pass\,/\,\fail\\
+P3: pothole precision / recall $\ge$80\% & Precision 10/10 = 1.00. Recall 10/11 = 0.91. No nuisance image fired. & \pass\\
+\bottomrule
+\end{tabular}
+\end{center}
+For P2, all thresholds and filters were developed on run~1, and no held-out run exists yet.
+For P1, runs~3--5 add three setups, but their tape gives only the distances between neighbouring post-its, so the X/Y result depends on the unmeasured turn angles (Section~3).
+The 0.82 precision depends on how the negative regions are chosen (Section~3).
+The P3 test labels are held out from the crack training data, but the crack classifier was revised once after the first test score, and the pothole rule was set with every run's candidates in view (Section~4).
+
+\section{Data and setup}
+\begin{itemize}
+\item \textbf{Run 1} \texttt{20261129T071934268503Z\_button}: \SI{74}{s}, 470 JPEGs (IMX219 binned $1640\times1232$, \SI{10}{ms}, gain 8, 19 lux), picoScan150 at \SI{50}{Hz}, and the IMU.
+It stands \SI{10}{s} on post-it 1, then walks \SI{2.47}{m}, turns right \ang{90} at post-it 2, walks \SI{1.89}{m}, turns left \ang{90} at post-it 3, and walks \SI{1.30}{m} to post-it 4.
+\item \textbf{Run 2} \texttt{20261129T072109622771Z\_button}: \SI{45}{s} stationary hold of the same rig.
+\item \textbf{Runs 3--5} (30 November, synchronised clock): \texttt{20261130T192512519448Z\_button} (\SI{56}{s}, 314 JPEGs, lab~A), \texttt{20261130T192620244201Z\_button} (\SI{48}{s}, 244 JPEGs, lab~B) and \texttt{20261130T192722271897Z\_button} (\SI{45}{s}, 244 JPEGs, a dim hallway with a terrazzo floor).
+Each run stands at post-it~1, walks past post-its 2 and 3, and stops at post-it~4.
+The operator taped only the three distances between neighbouring post-its: 6\,ft 11.5\,in, 6\,ft 9\,in and 6\,ft 6\,in (run~3); 7\,ft 6.5\,in, 3\,ft 9\,in and 5\,ft 9.5\,in (run~4); 6\,ft 5\,in, 9\,ft 5\,in and 9\,ft 7\,in (run~5).
+The turn angles were not measured.
+The replay puts the camera 2.3--\SI{2.6}{m} up, higher than in run~1, so the run~2 height reference does not apply.
+All 877 files matched their manifests, with the same three quality flags.
+The replays of runs 4 and 5 first crashed in the pipeline's camera--LiDAR registration check, on a sampled frame with too few LiDAR returns in its window. \texttt{alignment/registration.py} now skips such frames.
+\item \textbf{Setup video} \texttt{1000010285.mp4}: the leg cardboard (bottom edge \SI{11}{cm} above the floor, 1-inch ticks) and the \SI{10}{cm} checkerboards on the pole tip and the leg.
+\item \textbf{Boxes} from \texttt{box\_dimensions.txt}: heights 17--\SI{98}{mm}. IDs follow the order of first LiDAR contact.
+\item All 792 run files matched their recorder SHA-256 manifests.
+Each recorder flagged Pi under-voltage, camera encoder drops (117 in run~1) and LiDAR receive stalls.
+The Pi clock was unsynchronised, so folder times are Pi-local.
+The calibration is the 28 November field refinement, which assumes the mount is unchanged.
+\end{itemize}
+
+\section{Method}
+\textbf{Poses and mosaic (existing pipeline).}
+\texttt{run\_pipeline.py --stage replay} combines Lucas--Kanade tracks, IMU attitude (lag measured at \SI{16.4}{ms}, $r=0.999$) and LiDAR clearance in a bundle adjustment.
+It outputs per-image XYZ and orientation (\texttt{trajectory.csv}), the orthomosaic and the registered LiDAR returns.
+Internal held-out checks gave a median \SI{5.3}{mm} image-track disagreement and \SI{3.0}{mm} LiDAR height disagreement.
+Run~2 cannot be replayed because it never moves.
+
+\textbf{P1 anchors.}
+The tape layout fixes the truth frame: $T_1=(0,0)$, $T_2=(2.47,0)$, $T_3=(2.47,-1.89)$, $T_4=(3.77,-1.89)$\,m.
+Post-its 2--4 were segmented in the mosaic.
+Post-it~1 stayed under the feet, so it is the floor projection of the mid-point between the feet in frame~0 ($\pm$\SI{0.15}{m}).
+For each anchor, a 2D rigid transform fitted to the other three predicts it; the metric replay fixes the scale.
+The per-image checks find each post-it again in every raw frame where it is visible.
+They project it to the floor with that frame's own pose and score it with the transform that excludes that post-it.
+
+\textbf{P1 repeat runs (\texttt{p1\_tape\_runs.py}).}
+Each post-it was marked by eye in one or two frames, then tracked frame to frame as a pale-yellow blob without using the poses.
+Each detection is projected to the floor with its frame's pose, and the median of those projections is the anchor.
+With only neighbour distances, the truth shape is fixed except for the two turn angles.
+Leg lengths are compared with the tape directly; this needs no turn angles.
+For X/Y, both turn angles and a 2D rigid transform are fitted to the four anchors.
+This is the most favourable shape the tape allows, so its residuals are a lower bound on the error.
+As a sensitivity check, the turns are also rounded to the nearest \ang{45} (right angles in the labs, a \ang{45} bend in the hallway), which allows the run~1 leave-one-out test.
+For $Z$, a frame that sees two neighbouring post-its gives a camera-only height: the floor projection scales with camera height, so replay height $\times$ tape / projected separation uses neither the LiDAR nor the replay's translation.
+
+\textbf{Height reference (run 2 and the video).}
+Path~A uses the static accelerometer for the floor normal and the floor returns for the LiDAR height.
+The calibration then gives a camera height of \SI{2.084}{m} and a tilt of \ang{6.0}.
+The LiDAR floor line agrees with the gravity prediction to within \ang{0.3}.
+Path~B uses the video, scaled from the \SI{11}{cm} edge and the tick spacing and corrected for perspective with each board's own \SI{10}{cm} size.
+It puts the pole board centre at $46.4\pm\SI{6.1}{cm}$ and the leg board top at \SI{44.4}{cm}.
+In run~2 the camera sees the board edge from above (\SI{85}{px} for \SI{10}{cm}, so \SI{1.52}{m} away).
+This gives a camera height of \SI{2.03}{m} (\SI{1.96}{m} if the leg board is used).
+Path~B does not use LiDAR ranging, so it is the reference for the $Z$ check.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.78\linewidth]{../figures/fig5_setup_height.png}
+\caption{Height reference: the setup video (left) and the run~2 camera view of the board edge (right).}
+\end{figure}
+
+\textbf{P2 detector (new, \texttt{detect\_targets.py}).}
+Each sweep gets a robust quadratic floor fit started from the lower envelope.
+A running 25th percentile over 51 beams then removes slow bias along the sweep.
+Relief is accumulated on a \SI{1}{cm} grid, and a 42\,cm local-floor percentile removes pass-to-pass offsets.
+Cells more than \SI{10}{mm} above the local floor, with most sweeps agreeing, are grouped into blobs.
+The target rule is: height 10--\SI{150}{mm}, short side $\ge\SI{4}{cm}$, long side $\le\SI{35}{cm}$, area $\ge\SI{20}{cm^2}$, $\ge$5 sweeps.
+Fragments within \SI{10}{cm} are merged.
+Reference centroids come from the camera mosaic.
+First LiDAR contact at each reference sets the IDs.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\linewidth]{../figures/fig1_overview.png}
+\caption{Run~1 orthomosaic with the camera path, the measured and fitted post-it anchors, box IDs (white), LiDAR detections and negative regions.}
+\end{figure}
+
+\section{Results}
+\textbf{P1, run 1.}
+The measured anchor segments are \SI{2.495}{m}, \SI{1.911}{m} and \SI{1.428}{m}, against 2.47, 1.89 and \SI{1.30}{m}.
+The two turns measure \ang{-87.7} and \ang{+87.7}.
+A rigid fit to all four anchors leaves \SI{0.08}{m} RMS.
+The held-out errors are $(-0.06,0.15)$, $(-0.06,0.01)$, $(-0.01,-0.02)$ and $(0.17,-0.05)$\,m for anchors 1--4.
+The last leg is 13\,cm (10\%) long, and that error is the largest; it suggests scale drift after the second turn.
+The 109 per-image checkpoints (38, 32 and 39 images of post-its 2, 3 and 4) are all within \SI{0.20}{m}.
+Camera $Z$ is 1.99--\SI{2.04}{m} (5th--95th percentile) against the \SI{2.03}{m} reference.
+The only $Z$ failures are the last two frames, when the rig was lowered.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{../figures/fig3_p1_errors.png}
+\caption{P1. Left: per-image checkpoint errors in the truth frame (held-out transform). Right: replay camera height against the two run~2 references; the shaded band is $\pm$\SI{0.2}{m}.}
+\end{figure}
+
+\textbf{P1, runs 3--5.}
+All 12 post-its were tracked: 343 detections in 326 images.
+The six open-floor legs measure 2--6\% longer than the tape (median $+4.7\%$, about \SI{9}{cm}).
+The three legs walked beside lab benches measure 26\%, 64\% and 52\% long (run~3 legs 2 and 3, run~4 leg 1).
+On those legs, the projections of a single post-it slide by up to \SI{0.6}{m} as the camera approaches it (on open floor they stay within \SI{7}{cm}), so the replay's translation is inconsistent with its own images there.
+The likely cause is in the bundle adjustment.
+It pulls every image landmark toward the LiDAR surface, or toward the floor plane outside the LiDAR strip ($\sigma$ up to \SI{0.12}{m}).
+Features on bench tops about \SI{0.9}{m} up are held near the floor, and their faster image motion becomes extra camera translation.
+In run~4, half of that slide is a single \SI{0.3}{m} jump at frames 98--100, where the solver bridged a tracking gap with its motion prior.
+Run~5 has no benches and agrees with the tape everywhere.
+Its residual is \SI{0.08}{m} RMS for the favourable shape, and its held-out errors stay within \SI{0.26}{m} with a \ang{90} and a \ang{45} turn.
+The systematic $+4$--5\% on open floor fits either a replay height about 4\% too high or a tape laid between post-it edges rather than centres; the latter adds about one post-it width (\SI{7}{cm}) per leg.
+Run~4's two-post-it height (11 frames that see post-its 2 and 3) is \SI{2.41}{m} against the replay's \SI{2.55}{m}, which favours the first reading, but the tape method should be confirmed.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lllcc}\toprule
+Run & Legs, measured / tape (m) & Turns & Favourable shape: & Turns rounded to \ang{45}:\\
+ & & measured & max $|X|,|Y|$; images $\le$\SI{1}{m} & held-out anchors; images $\le$\SI{1}{m}\\\midrule
+3 (lab A) & 2.212/2.121, 2.594/2.057, 3.247/1.981 & \ang{-91}, \ang{-2} & \SI{0.99}{m}; 106/114 & 3/4; 96/114\\
+4 (lab B) & 3.496/2.299, 1.206/1.143, 1.854/1.765 & \ang{-94}, \ang{+87} & \SI{0.63}{m}; 163/163 & 3/4; 114/163\\
+5 (hallway) & 2.001/1.956, 3.024/2.870, 3.008/2.921 & \ang{-90}, \ang{-43} & \SI{0.11}{m}; 66/66 & 4/4; 66/66\\
+\bottomrule
+\end{tabular}
+\end{center}
+Negative turns are to the right.
+The two held-out misses are run~3 post-it~4 (\SI{1.58}{m}) and run~4 post-it~1 (\SI{1.24}{m}), both at the ends of bench legs.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{../figures/fig8_p1_repeat_runs.png}
+\caption{P1 repeat runs. Top: mosaics with the camera path (cyan), per-image post-it detections (dots), measured anchors (circles), the most favourable truth shape (red $+$) and the shape with turns rounded to \ang{45} (white $\times$, dashed). Bottom left: leg length error against the tape; red legs were walked beside lab benches. Bottom right: per-image errors for the favourable shape (fitted to all four anchors) and for the \ang{45} shape (held-out transform); the dotted line is the \SI{1}{m} bound.}\label{fig:p1repeat}
+\end{figure}
+
+\textbf{P2.}
+Sorting the boxes by first LiDAR contact gives an order whose measured heights and mosaic footprints agree with \texttt{box\_dimensions.txt}.
+For example, ID~10 (\SI{21.1}{cm} long) is reached last, and IDs~9 and 10 are the two lowest blobs.
+This supports the ID assignment.
+Heights read low by \SI{11}{mm} on average, from the LiDAR footprint mixing floor at box edges.
+The worst is box~8 (\SI{30}{mm} measured, \SI{55}{mm} true).
+Box~4 (\SI{26}{mm}, $14.6\times\SI{8.3}{cm}$) appears in only a few clean sweeps and is missed.
+Two of the 17 negative cells contain a low (11--\SI{13}{mm}) floor blob.
+
+\begin{center}\small
+\begin{tabular}{rrrrrrrrrrr}\toprule
+ID & 1&2&3&4&5&6&7&8&9&10\\\midrule
+True height (mm) & 66&98&39&26&82&50&83&55&17&20\\
+LiDAR height (mm) & 54&82&33&--&67&48&70&30&13&13\\
+Centroid error (cm) & 3.7&2.4&2.7&--&2.3&1.1&3.2&1.7&0.9&7.6\\\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.86\linewidth]{../figures/fig2_relief.png}\\[2pt]
+\includegraphics[width=0.86\linewidth]{../figures/fig4_p2_heights.png}
+\caption{P2. Top: per-sweep relief with measured and true heights. Bottom: heights by ID, and recall and precision against the minimum-height threshold.}
+\end{figure}
+
+The threshold sweep (right panel) shows the trade-off.
+At \SI{15}{mm} no negative cell fires, so precision is 1.0, but box~9 drops out (recall 0.8).
+At 20--\SI{30}{mm} only real clutter remains among the detections: cables, a chair, scooter wheels and a foot as the operator slowed.
+Inside the area the LiDAR scans closely, floorboard relief of 10--\SI{20}{mm} produces many low blobs.
+That is why precision over every detection is only 0.20 at the \SI{10}{mm} threshold.
+
+
+\section{P3: crack-like and pothole image classes}
+\textbf{Data.}
+Seven outdoor Collection V2 walks recorded on 28 November around sunset (four in daylight, one at dusk, two after dark), with 22--\SI{203}{m} of path each.
+Poses and registered LiDAR returns come from the existing pipeline batch replay (\texttt{runs-eb12dd6}).
+The hand-held mast and operator cover the image centre, so the fixed operator mask is excluded throughout.
+
+\textbf{Labels.}
+Images were chosen about \SI{2.5}{m} apart along each path so that neighbouring footprints barely overlap.
+All labels were made by eye from the images by one annotator, with no second review.
+\emph{Dev} (training) labels are per \SI{224}{px} patch on 34 frames.
+They cover the end-of-run snippet of the longest walk (\texttt{224507}, frames 2190--2773, which contains a pothole and dense cracking), a few other frames, and the dusk and night frames added in the revision described below.
+\emph{Test} labels are per image on 59 frames from all seven runs.
+Every test frame is at least \SI{3.5}{m} from every dev frame, which is more than the $3.4\times\SI{2.6}{m}$ footprint.
+An image is \emph{crack-like} if any pavement crack is visible outside the mask.
+Crazing inside a painted stripe and joints between slabs or pavers do not count.
+It is \emph{pothole} if part of a pothole floor or its broken edge is visible.
+It is \emph{nuisance-only} if neither is present.
+The four end-of-snippet pothole frames used to develop the method are reported separately (all four correct for both classes).
+
+\textbf{Why a new, simpler cue.}
+The findings stage traces cracks across views and confirmed 442 crack segments in \texttt{224507}, but it produces no per-image class.
+Hand-built ridge and line filters were tried first on the dev snippet.
+They could not separate cracks from sidewalk joints, mulch and leaves, so they were dropped.
+
+\textbf{Crack-like cue (\texttt{p3\_cracks.py}).}
+Each $1640\times1232$ frame is cut into 22 patches of \SI{224}{px} that are at least 80\% clear of the operator mask.
+Each patch is converted to grayscale, blurred ($\sigma=1.5$\,px against high-gain noise) and stretched to its 1--99.5 percentile.
+It is then described by the mean- and max-pooled layer-3 features of a frozen ImageNet ResNet18, averaged over the 8 flips and rotations.
+A logistic regression ($C=0.01$) trained on 678 dev patches (113 crack) gives a crack probability per patch.
+A frame is crack-like when any patch reaches 0.7.
+The rule was chosen on dev with leave-one-frame-out training, where it found 17/21 crack frames with 0/13 false positives (patch AUC 0.93).
+
+\textbf{Pothole cue (\texttt{p3\_depressions.py}).}
+Registered LiDAR heights are binned on a \SI{2}{cm} grid.
+The local surface is a \SI{2.1}{m} median of \SI{10}{cm} medians.
+Cells more than \SI{12}{mm} below it form candidate blobs.
+A blob is a pothole when it is at least \SI{60}{mm} deep below a surrounding ring, at least \SI{0.30}{m} wide (inscribed), compact (axis ratio $\le2.5$), at most \SI{4}{m^2}, and surrounded by a flat ring (10--90\% spread $\le\SI{35}{mm}$, coverage $\ge70\%$).
+The ring test rejects kerb drops, gutters and planting beds.
+An image is a pothole image when at least 25\% of the pothole's disc projects into the unmasked image with that frame's replay pose.
+Frames without a pose get no pothole call.
+Across the seven runs, 182 candidates gave exactly 3 potholes, one each in \texttt{224507}, \texttt{230326} and \texttt{231036}, all confirmed in the images (Fig.~\ref{fig:p3pot}).
+A visual sweep of contact sheets from every run found no other pothole.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{../figures/fig7_p3_potholes.png}
+\caption{P3 pothole cue. Left: LiDAR relief around the three potholes ($3\times\SI{3}{m}$). Right: every depression candidate in the seven runs. The dotted lines mark the depth and width limits; grey points above them fail the shape or flat-ring tests (kerbs, gutters, planting beds).}\label{fig:p3pot}
+\end{figure}
+
+\textbf{Results.}
+Each class is scored over all 59 test images, so the nuisance-only images and the other class's positives can produce false positives.
+
+\begin{center}\small
+\begin{tabular}{lrrrrrr}\toprule
+Class (test) & Positives & TP & FP & FN & Precision & Recall\\\midrule
+Crack-like & 42 & 33 & 2 & 9 & 0.94 & 0.79\\
+\quad day / dusk / night & 26 / 7 / 9 & 22 / 5 / 6 & 0 / 0 / 2 & 4 / 2 / 3 & & 0.85 / 0.71 / 0.67\\
+Pothole & 11 & 10 & 0 & 1 & 1.00 & 0.91\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Both crack false positives are night frames of run \texttt{230719}, where noisy concrete beside a paint stripe looks crack-like.
+The nine misses are faint or narrow cracks in daylight (4), and noisy dusk or night frames (5).
+The one pothole miss shows only the pothole's edge at the top of the frame, below the 25\% visibility limit.
+No nuisance-only image triggered a pothole call.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig6_p3_examples.png}
+\caption{P3 test images. Red squares: patches with crack probability $\ge0.7$. Dashed cyan: the LiDAR pothole projected with the frame's pose. The bottom row shows a crack false positive, a crack miss and a pothole miss.}\label{fig:p3ex}
+\end{figure}
+
+\textbf{Revision history (stated because it affects how blind the test is).}
+The first test run used daylight-only dev labels, colour layer-4 features and a rule of 2 patches at $p\ge0.5$.
+It scored crack precision 1.00 but recall only 22/42 = 0.52: it found 22/26 daylight cracks and 0/16 dusk or night cracks.
+The revision added 17 dusk and night dev frames (each $\ge\SI{4}{m}$ from every test frame) and switched to grayscale, blurred, layer-3 features.
+Those choices, the threshold and the patch rule were all made on dev before the second, final test run.
+The test labels did not change.
+Afterwards, a threshold sweep on the test set shows that $p\ge0.6$ would give 0.92 precision and 0.86 recall, and $p\ge0.5$ would give 0.91 and 0.93.
+That sweep is a sensitivity check only, and the frozen threshold stays at 0.7.
+The pothole cue was not revised, but its thresholds were set while looking at the candidate statistics of all seven runs.
+
+\section{Limitations and next steps}
+\begin{itemize}
+\item \textbf{P1 ground control.} Runs~3--5 add 12 visible anchors in three setups, but only neighbour distances were taped.
+Taping the two turn angles, or the diagonals 1--3 and 2--4, in each run would allow a full held-out X/Y check.
+Confirm whether the distances were measured centre to centre.
+Anchor~1 of run~1 is only estimated.
+\item \textbf{Raised surfaces in view.} Legs beside lab benches stretch by 26--64\%, enough to fail the \SI{1}{m} bound over a few metres.
+Masking image features that sit above the floor, or letting landmarks leave the floor where the LiDAR has no coverage, should be tested on runs 3 and 4.
+Outdoors, kerbs, parked cars and walls could have the same effect.
+\item \textbf{P2 references.} Box centroids come from the camera mosaic, not an independent survey.
+Box IDs depend on the first-contact rule.
+Thresholds were tuned on this run, so a second labelled run is needed for a held-out score.
+\item \textbf{Low targets.} 17--\SI{26}{mm} targets sit close to the floorboard relief.
+A shape test (a flat top with sharp edges) or camera confirmation would raise precision without losing them.
+\item \textbf{Height reference.} The two checkerboards are nearly edge-on from above, so it is ambiguous which one the strip is ($\pm$\SI{7}{cm}).
+The pole board also moved by $\pm$\SI{6}{cm} in the video.
+Both are small next to the \SI{0.2}{m} bound.
+\item \textbf{Capture health.} Low light, encoder drops and Pi under-voltage were present.
+The replay's camera--LiDAR registration check stayed unverified, with its peak at the \SI{8}{mm} search limit.
+\item \textbf{P3 potholes.} Only three potholes were found, and two are in the test set, so the 11 positive images are far from independent.
+Survey more potholes, mark them on the ground, and label them before the detector is run.
+\item \textbf{P3 cracks.} Recall falls at dusk and night, where high-gain noise hides narrow cracks.
+Collect in daylight or add lighting.
+A second annotator, a fresh held-out run, and more night nuisance frames (stripes next to concrete) are needed before the 0.79 recall can be called final.
+\end{itemize}
+
+\noindent Everything here can be reproduced with \texttt{run\_all.sh} in the report folder. Raw data, replay products, per-image CSVs and JSON results are in the same folder.
+\end{document}

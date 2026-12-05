@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaveWatch LiDAR Viewer</title>
+<style>
+  :root { --bg:#0f1317; --panel:#171d23; --ink:#e6ebf0; --mute:#93a0ad; --line:#2a333c; --acc:#5aa9ff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif; overflow:hidden; }
+  #view { position:fixed; inset:0; }
+  #panel { position:fixed; top:12px; left:12px; width:290px; max-height:calc(100% - 24px); overflow:auto;
+           background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  h1 { font-size:15px; margin:0 0 4px; }
+  p.sub { margin:0 0 12px; color:var(--mute); font-size:12px; }
+  label { display:block; margin:10px 0 4px; color:var(--mute); font-size:12px; }
+  label.check { display:flex; align-items:center; gap:6px; color:var(--ink); }
+  select,input[type=number],button,input[type=file] { width:100%; background:#10151a; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:7px 8px; font:inherit; }
+  input[type=range] { width:100%; }
+  button { cursor:pointer; } button:hover { border-color:var(--acc); }
+  .row { display:flex; gap:6px; } .row button { flex:1; }
+  #info { margin-top:12px; font-size:12px; color:var(--mute); white-space:pre-line; }
+  #legend { margin-top:10px; height:10px; border-radius:5px; border:1px solid var(--line); }
+  #legendlabels { display:flex; justify-content:space-between; font-size:11px; color:var(--mute); margin-top:2px; }
+  .note { margin-top:12px; font-size:11px; color:var(--mute); border-top:1px solid var(--line); padding-top:10px; }
+  #msg { position:fixed; right:14px; bottom:12px; color:var(--mute); font-size:12px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="panel">
+  <h1>PaveWatch LiDAR viewer</h1>
+  <p class="sub">Opens .ply point clouds from the Pi. Files stay on your computer.</p>
+
+  <label for="folder">Open collections folder</label>
+  <input id="folder" type="file" webkitdirectory>
+  <label for="file">Open .ply file(s)</label>
+  <input id="file" type="file" accept=".ply" multiple>
+  <label for="pick">Scan</label>
+  <select id="pick"></select>
+
+  <label for="speed">Walking speed used for the path length (m/s)</label>
+  <input id="speed" type="number" step="0.05" min="0" value="0.25">
+
+  <label class="check"><input id="bob" type="checkbox" checked> Reduce walking bob</label>
+  <label class="check"><input id="pavement" type="checkbox" checked> Pavement filter</label>
+  <p class="sub">Keep points within 60 mm of the local surface and 100 mm of the capture’s median pavement height.</p>
+
+  <label for="color">Color by</label>
+  <select id="color">
+    <option value="surface">Local surface deviation (mm)</option>
+    <option value="depth">Depth below sensor</option>
+    <option value="range">Distance from sensor</option>
+    <option value="along">Along-track position</option>
+    <option value="across">Across-track position</option>
+  </select>
+  <div id="legend"></div><div id="legendlabels"><span id="lmin"></span><span id="lmid"></span><span id="lmax"></span></div>
+
+  <label for="size">Point size</label>
+  <input id="size" type="range" min="1" max="8" step="0.5" value="2">
+  <label for="max">Max points shown</label>
+  <input id="max" type="range" min="100000" max="3000000" step="100000" value="800000">
+
+  <label>View</label>
+  <div class="row"><button data-v="persp">3D</button><button data-v="side">Side</button><button data-v="top">Top</button><button data-v="along">Down the path</button></div>
+
+  <div id="info">No file loaded.</div>
+  <div class="note">Bob correction uses short-term height changes shared by both sides of the pavement. Full-width changes can look like sensor motion. Roll leveling also levels pavement crossfall. Blue shows dips and orange shows rises. Along-track position uses speed × time.</div>
+</div>
+<div id="msg"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  var host = document.getElementById('view');
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  host.appendChild(renderer.domElement);
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0f1317);
+  var camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.01, 2000);
+  camera.position.set(-3, 3, 6);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  scene.add(new THREE.AxesHelper(1));
+  var grid = new THREE.GridHelper(40, 40, 0x2a333c, 0x1c242b);
+  scene.add(grid);
+
+  var files = [];
+  var current = null, cloud = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var localLimit = 0.060, heightLimit = 0.100;
+  var halfWidth = 0.60; // Central corridor used for the surface fit, in metres.
+  var bandCount = 9;
+  var reliefLimitMm = 10;
+
+  function parsePly(buf) {
+    var head = new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(buf.byteLength, 2000)));
+    var end = head.indexOf('end_header');
+    if (end < 0) throw new Error('not a PLY file');
+    var hdrLen = head.indexOf('\n', end) + 1;
+    if (!hdrLen) throw new Error('incomplete PLY header');
+    var m = /element vertex (\d+)/.exec(head);
+    if (!m) throw new Error('no vertex element');
+    if (head.indexOf('binary_little_endian') < 0) throw new Error('only binary little-endian PLY is supported');
+    var n = parseInt(m[1], 10);
+    // copy to an aligned buffer: Float32Array needs a 4-byte-aligned start and the header length is arbitrary
+    if (buf.byteLength < hdrLen + n * 12) throw new Error('file is shorter than its header says');
+    var pts = new Float32Array(buf.slice(hdrLen, hdrLen + n * 12));
+    var speed = /ASSUMED speed ([\d.eE+-]+) m\/s \* time/.exec(head);
+    var encodedSpeed = speed ? Number(speed[1]) : 0;
+    return { pts: pts, n: n, encodedSpeed: Number.isFinite(encodedSpeed) && encodedSpeed > 0 ? encodedSpeed : 0 };
+  }
+
+  function median(values) {
+    values.sort(function (a, b) { return a - b; });
+    var middle = Math.floor(values.length / 2);
+    return (values[middle] + values[Math.floor((values.length - 1) / 2)]) / 2;
+  }
+
+  function fitSurface(bands) {
+    // As in surface_review.py, fit a robust line through the cross-track band medians.
+    var centers = [];
+    for (var bandIndex = 0; bandIndex < bands.length; bandIndex++) {
+      var band = bands[bandIndex];
+      if (band.length < 2) continue;
+      centers.push({
+        band: bandIndex,
+        y: median(band.map(function (point) { return point[0]; })),
+        z: median(band.map(function (point) { return point[1]; }))
+      });
+    }
+    if (centers.length < 5 || centers[centers.length - 1].z - centers[0].z < halfWidth) return null;
+    var slopes = [];
+    for (var i = 0; i < centers.length; i++) {
+      for (var j = i + 1; j < centers.length; j++) {
+        slopes.push((centers[j].y - centers[i].y) / (centers[j].z - centers[i].z));
+      }
+    }
+    var slope = median(slopes);
+    var cos = 1 / Math.hypot(1, slope), sin = slope * cos;
+    var depths = [], left = [], right = [];
+    for (var point of centers) {
+      var depth = cos * point.y - sin * point.z;
+      depths.push(depth);
+      if (point.band < bandCount / 3) left.push(depth);
+      if (point.band >= 2 * bandCount / 3) right.push(depth);
+    }
+    return {
+      cos: cos, sin: sin, depth: median(depths),
+      left: left.length >= 2 ? median(left) : NaN,
+      right: right.length >= 2 ? median(right) : NaN
+    };
+  }
+
+  function estimateBob(models, encodedSpeed) {
+    var motion = new Map();
+    if (!encodedSpeed || models.size < 5) return motion;
+    var sweeps = Array.from(models, function ([x, model]) {
+      return { x: x, time: x / encodedSpeed, left: model.left, right: model.right };
+    }).sort(function (a, b) { return a.time - b.time; });
+    var intervals = sweeps.slice(1).map(function (sweep, i) { return sweep.time - sweeps[i].time; });
+    var maxGap = Math.max(0.12, 2.5 * median(intervals));
+    var maxJump = 0.060; // Avoid estimating motion across abrupt changes in the setup.
+    var start = 0;
+    for (var end = 1; end <= sweeps.length; end++) {
+      var last = sweeps[end - 1], next = sweeps[end];
+      if (next && next.time - last.time <= maxGap &&
+          Math.abs(next.left - last.left) <= maxJump && Math.abs(next.right - last.right) <= maxJump) continue;
+      if (end - start >= 5 && last.time - sweeps[start].time >= 0.45) {
+        estimateSegmentBob(sweeps.slice(start, end), motion);
+      }
+      start = end;
+    }
+    return motion;
+  }
+
+  function estimateSegmentBob(sweeps, motion) {
+    // Denoise the two reference traces only. The measured pavement points are translated together.
+    var left = sweeps.map(function (sweep) { return sweep.left; });
+    var right = sweeps.map(function (sweep) { return sweep.right; });
+    for (var i = 1; i + 1 < sweeps.length; i++) {
+      left[i] = median([sweeps[i - 1].left, sweeps[i].left, sweeps[i + 1].left]);
+      right[i] = median([sweeps[i - 1].right, sweeps[i].right, sweeps[i + 1].right]);
+    }
+
+    // Fit a slow local grade on both sides so removing the faster motion preserves gradual changes.
+    var sigma = 0.4; // Seconds. Resolves the measured roughly 1–1.4 Hz walking motion.
+    var radius = 3 * sigma, first = 0, last = 0;
+    for (var i = 0; i < sweeps.length; i++) {
+      var time = sweeps[i].time;
+      while (time - sweeps[first].time > radius) first++;
+      while (last < sweeps.length && sweeps[last].time - time <= radius) last++;
+      var w0 = 0, w1 = 0, w2 = 0, l0 = 0, l1 = 0, r0 = 0, r1 = 0;
+      for (var j = first; j < last; j++) {
+        var dt = sweeps[j].time - time;
+        var w = Math.exp(-0.5 * (dt / sigma) ** 2);
+        w0 += w;
+        w1 += w * dt;
+        w2 += w * dt * dt;
+        l0 += w * left[j];
+        l1 += w * dt * left[j];
+        r0 += w * right[j];
+        r1 += w * dt * right[j];
+      }
+      var det = w0 * w2 - w1 * w1;
+      if (!(det > 0)) continue;
+      var leftShift = left[i] - (w2 * l0 - w1 * l1) / det;
+      var rightShift = right[i] - (w2 * r0 - w1 * r1) / det;
+      var shared = leftShift * rightShift > 0
+        ? Math.sign(leftShift) * Math.min(Math.abs(leftShift), Math.abs(rightShift))
+        : 0;
+      motion.set(sweeps[i].x, shared);
+    }
+  }
+
+  function preparePavement(d) {
+    // Quicklook clouds share an exact x coordinate within each sweep. Slice other XYZ clouds.
+    var section = d.encodedSpeed
+      ? function (x) { return x; }
+      : function (x) { return Math.floor(x / 0.10); };
+    var pts = d.pts;
+    var sections = new Map();
+    for (var i = 0; i < pts.length; i += 3) {
+      var x = pts[i], y = pts[i + 1], z = pts[i + 2];
+      if (!Number.isFinite(x) || !Number.isFinite(y) || y <= 0 || !(Math.abs(z) <= halfWidth)) continue;
+      var key = section(x), bands = sections.get(key);
+      if (!bands) {
+        bands = Array.from({ length: bandCount }, function () { return []; });
+        sections.set(key, bands);
+      }
+      var band = Math.min(bandCount - 1, Math.floor((z + halfWidth) / (2 * halfWidth) * bandCount));
+      bands[band].push([y, z]);
+    }
+
+    var models = new Map(), depths = [], angles = [];
+    for (var [key, bands] of sections) {
+      var model = fitSurface(bands);
+      if (!model) continue;
+      models.set(key, model);
+      depths.push(model.depth);
+      angles.push(Math.atan2(model.sin, model.cos));
+    }
+    var reference = depths.length ? median(depths) : NaN;
+    var angle = angles.length ? median(angles) : 0;
+    var fallback = { cos: Math.cos(angle), sin: Math.sin(angle), depth: NaN };
+    var motion = estimateBob(models, d.encodedSpeed);
+
+    var kept = new Uint32Array(d.n), residual = new Float32Array(d.n);
+    var correctedKept = motion.size ? new Uint32Array(d.n) : null;
+    var valid = 0, keptCount = 0, correctedCount = 0;
+    for (var i = 0; i < pts.length; i += 3) {
+      var x = pts[i], y = pts[i + 1], z = pts[i + 2];
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      var model = models.get(section(x)) || fallback;
+      var down = model.cos * y - model.sin * z;
+      var cross = model.sin * y + model.cos * z;
+      var deviation = model.depth - down; // Positive above the fitted pavement.
+      pts[valid * 3] = x;
+      pts[valid * 3 + 1] = down;
+      pts[valid * 3 + 2] = cross;
+      residual[valid] = deviation;
+      if (!(Math.abs(deviation) > localLimit)) {
+        if (!(Math.abs(down - reference) > heightLimit)) kept[keptCount++] = valid;
+        var correctedDown = down - (motion.get(x) || 0);
+        if (correctedKept && !(Math.abs(correctedDown - reference) > heightLimit)) {
+          correctedKept[correctedCount++] = valid;
+        }
+      }
+      valid++;
+    }
+    d.valid = valid;
+    d.kept = kept.subarray(0, keptCount);
+    d.correctedKept = correctedKept ? correctedKept.subarray(0, correctedCount) : d.kept;
+    d.motion = motion;
+    d.residual = residual;
+    d.reference = reference;
+    return d;
+  }
+
+  var viridis = [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
+  var relief = [[42,87,161],[83,172,215],[229,229,216],[237,157,62],[175,53,50]];
+  function writeColor(t, colors, offset, ramp) {
+    t = Math.max(0, Math.min(1, t)) * 4;
+    var i = Math.min(3, Math.floor(t)), f = t - i;
+    for (var channel = 0; channel < 3; channel++) {
+      colors[offset + channel] = (ramp[i][channel] * (1 - f) + ramp[i + 1][channel] * f) / 255;
+    }
+  }
+
+  function clearCloud() {
+    if (!cloud) return;
+    scene.remove(cloud);
+    cloud.geometry.dispose();
+    cloud.material.dispose();
+    cloud = null;
+  }
+
+  function percentile(sorted, fraction) {
+    return sorted[Math.floor(sorted.length * fraction)];
+  }
+
+  function rebuild() {
+    if (!current || !current.data) return;
+    var d = current.data;
+    $('bob').disabled = !d.motion.size;
+    var correctBob = $('bob').checked && d.motion.size > 0;
+    var filtered = $('pavement').checked;
+    var kept = correctBob ? d.correctedKept : d.kept;
+    var available = filtered ? kept.length : d.valid;
+    var count = Math.min(available, +$('max').value);
+    var scale = (+$('speed').value || 0) / (d.encodedSpeed || 0.25);
+    var mode = $('color').value;
+    var info = current.name + '\n' + d.n.toLocaleString() + ' points in file';
+    if (filtered) info += '\n' + available.toLocaleString() + ' pass the pavement filter';
+    info += '\nShowing ' + count.toLocaleString() + ' points';
+    info += Number.isFinite(d.reference)
+      ? '\nEstimated pavement depth ' + d.reference.toFixed(3) + ' m'
+      : '\nNo supported pavement estimate';
+    if (!d.motion.size) info += '\nWalking bob estimate unavailable';
+    clearCloud();
+    $('info').textContent = info;
+    if (!count) {
+      $('lmin').textContent = $('lmid').textContent = $('lmax').textContent = '';
+      $('legend').style.background = '';
+      $('msg').textContent = 'No points to display.';
+      return;
+    }
+
+    var pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+    var vals = new Float32Array(count);
+    for (var i = 0; i < count; i++) {
+      var sample = Math.floor(i * available / count);
+      var index = filtered ? kept[sample] : sample;
+      var j = index * 3;
+      var station = d.pts[j], x = station * scale, down = d.pts[j + 1], z = d.pts[j + 2];
+      var y = correctBob ? down - (d.motion.get(station) || 0) : down;
+      // scene: x = along-track, up = -depth (ground below), z = across-track
+      pos[i*3] = x; pos[i*3+1] = -y; pos[i*3+2] = z;
+      switch (mode) {
+        case 'surface': vals[i] = (d.residual[index] || 0) * 1000; break;
+        case 'depth': vals[i] = y; break;
+        case 'range': vals[i] = Math.hypot(down, z); break;
+        case 'along': vals[i] = x; break;
+        case 'across': vals[i] = z; break;
+      }
+    }
+    var p2, p98, ramp;
+    if (mode === 'surface') {
+      p2 = -reliefLimitMm; p98 = reliefLimitMm;
+      ramp = relief;
+    } else {
+      // Clip general-purpose color scales to the 2nd and 98th percentiles.
+      var sorted = Float32Array.from(vals).sort();
+      p2 = percentile(sorted, 0.02); p98 = percentile(sorted, 0.98);
+      if (p2 === p98) { p2 = sorted[0]; p98 = sorted[count - 1]; }
+      ramp = viridis;
+    }
+    var colorRange = p98 - p2;
+    for (var k = 0; k < count; k++) {
+      writeColor(colorRange > 0 ? (vals[k] - p2) / colorRange : 0.5, col, k * 3, ramp);
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    cloud = new THREE.Points(g, new THREE.PointsMaterial({ size: +$('size').value * 0.005, vertexColors: true, sizeAttenuation: true }));
+    scene.add(cloud);
+
+    var unit = mode === 'surface' ? ' mm' : ' m';
+    var digits = mode === 'surface' ? 0 : 2;
+    $('lmin').textContent = p2.toFixed(digits) + unit; $('lmax').textContent = p98.toFixed(digits) + unit;
+    $('lmid').textContent = mode === 'surface' ? '0' : '';
+    $('legend').style.background = 'linear-gradient(90deg,' + ramp.map(function (rgb) {
+      return 'rgb(' + rgb.join(',') + ')';
+    }).join(',') + ')';
+
+    g.computeBoundingBox();
+    var b = g.boundingBox;
+    $('info').textContent = info +
+      '\nAlong-track length: ' + (b.max.x - b.min.x).toFixed(1) + ' m (at ' + (+$('speed').value) + ' m/s)' +
+      '\nDepth: ' + (-b.max.y).toFixed(2) + ' to ' + (-b.min.y).toFixed(2) + ' m below sensor' +
+      '\nAcross-track: ' + b.min.z.toFixed(1) + ' to ' + b.max.z.toFixed(1) + ' m';
+    $('msg').textContent = '';
+  }
+
+  function fit(view) {
+    if (!cloud) return;
+    var b = cloud.geometry.boundingBox;
+    if ($('pavement').checked) {
+      // Frame the main swath while keeping distant height-matched points in the scene.
+      var position = cloud.geometry.getAttribute('position');
+      var cross = new Float32Array(position.count);
+      for (var i = 0; i < position.count; i++) cross[i] = position.getZ(i);
+      cross.sort();
+      b = b.clone();
+      b.min.z = percentile(cross, 0.02);
+      b.max.z = percentile(cross, 0.98);
+    }
+    var c = new THREE.Vector3(); b.getCenter(c);
+    var s = new THREE.Vector3(); b.getSize(s);
+    var r = Math.max(s.x, s.y, s.z, 1) * 0.9;
+    controls.target.copy(c);
+    var p = {
+      persp: [c.x - r*0.6, c.y + r*0.6, c.z + r],
+      side:  [c.x, c.y, c.z + r*1.6],
+      top:   [c.x, c.y + r*1.8, c.z + 0.001],
+      along: [c.x - r*1.8, c.y, c.z]
+    }[view];
+    camera.position.set(p[0], p[1], p[2]); controls.update();
+  }
+
+  async function selectScan(index) {
+    var scan = files[index];
+    if (!scan) return;
+    current = scan;
+    if (!scan.data) {
+      clearCloud();
+      $('info').textContent = scan.name;
+      $('msg').textContent = 'Reading ' + scan.name + '…';
+      try {
+        var buffer = await scan.file.arrayBuffer();
+        if (current !== scan) return;
+        if (!scan.data) scan.data = preparePavement(parsePly(buffer));
+      } catch (e) {
+        if (current === scan) $('msg').textContent = 'Could not open ' + scan.name + '. ' + e.message;
+        return;
+      }
+    }
+    rebuild();
+    fit('persp');
+  }
+
+  function addScans(selection) {
+    var sources = Array.from(selection).filter(function (file) { return /\.ply$/i.test(file.name); });
+    if (!sources.length) {
+      $('msg').textContent = 'No .ply files found.';
+      return;
+    }
+    sources.sort(function (a, b) {
+      return (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name);
+    });
+    var first = files.length;
+    for (var file of sources) {
+      var path = file.webkitRelativePath || file.name;
+      var run = /(?:^|\/)([^/]+)\/lidar_derived\/[^/]+$/.exec(path);
+      var name = run ? run[1] : path;
+      var opt = document.createElement('option');
+      opt.value = files.length;
+      opt.textContent = name;
+      $('pick').appendChild(opt);
+      files.push({ name: name, file: file });
+    }
+    $('pick').value = first;
+    selectScan(first);
+  }
+
+  ['file','folder'].forEach(function (id) {
+    $(id).addEventListener('change', function (e) { addScans(e.target.files); });
+  });
+  $('pick').addEventListener('change', function (e) { selectScan(e.target.value); });
+  $('pavement').addEventListener('change', rebuild);
+  $('bob').addEventListener('change', rebuild);
+  ['speed','color','max'].forEach(function (id) { $(id).addEventListener('input', rebuild); });
+  $('size').addEventListener('input', function () {
+    if (cloud) cloud.material.size = +$('size').value * 0.005;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('button[data-v]'), function (b) {
+    b.addEventListener('click', function () { fit(b.dataset.v); });
+  });
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); addScans(e.dataTransfer.files); });
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+})();
+</script>
+</body>
+</html>

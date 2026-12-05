@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaveWatch Findings Review</title>
+<link rel="stylesheet" href="/findings-viewer.css">
+<script type="module" src="/findings-viewer.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <a class="brand" href="/findings" aria-label="PaveWatch findings">
+    <span class="brand-mark" aria-hidden="true"></span>PaveWatch
+  </a>
+  <a id="patch-link" class="header-link" href="/" hidden>Patch viewer <span aria-hidden="true">↗</span></a>
+</header>
+<main>
+  <div class="run-heading">
+    <div><h1>Findings review</h1><p id="run">Loading run…</p></div>
+    <dl class="run-meta">
+      <div><dt>Profile</dt><dd id="profile">—</dd></div>
+      <div><dt>Registration</dt><dd id="registration">—</dd></div>
+      <div><dt>RGB detections</dt><dd id="rgb-input">—</dd></div>
+    </dl>
+  </div>
+  <p id="error" role="alert" hidden></p>
+  <div id="review-app" hidden>
+    <div id="status-filters" class="status-filters" aria-label="Finding status filters"></div>
+    <div class="workspace">
+      <section class="panel map-panel" aria-labelledby="map-title">
+        <div class="toolbar">
+          <h2 id="map-title">Run map</h2>
+          <div class="map-actions">
+            <label for="coverage">Coverage</label>
+            <select id="coverage"><option value="">Off</option></select>
+            <button id="crack-snr" type="button" aria-pressed="false" title="Camera ridge signal-to-noise ratio, 2 (faint) to 8 (strong)" hidden>Crack SNR</button>
+            <button id="annotate" type="button" aria-pressed="false">Label cracks</button>
+            <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+            <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+            <button id="fit" type="button">Fit run</button>
+          </div>
+        </div>
+        <div id="label-controls" class="label-controls" hidden>
+          <select id="label-kind" aria-label="Geometry to draw">
+            <option value="window">Window</option>
+            <option value="crack">Crack line</option>
+            <option value="crack_network">Network outline</option>
+          </select>
+          <select id="label-split" aria-label="Window split"><option value="development">Development</option><option value="held_out">Held out</option></select>
+          <select id="label-window" aria-label="Label window" hidden></select>
+          <button id="label-undo" type="button">Undo point</button>
+          <button id="label-save" type="button">Save</button>
+          <output id="label-status" aria-live="polite"></output>
+        </div>
+        <div class="map-viewport">
+          <canvas id="map" aria-label="Run-local orthoimage and finding outlines"></canvas>
+          <div class="map-scale"><i id="scale-bar"></i><span id="scale-label"></span></div>
+        </div>
+        <div class="map-footer">
+          <span id="coords">Local metres</span>
+          <span id="map-selection"></span>
+        </div>
+        <div id="coverage-summary" class="coverage-summary" hidden></div>
+      </section>
+      <aside class="inspector" aria-label="Finding list and evidence">
+        <section class="panel finding-list">
+          <div class="toolbar">
+            <h2>Findings</h2>
+            <span id="matches" aria-live="polite"></span>
+          </div>
+          <div class="filters">
+            <input id="search" type="search" placeholder="ID, type, reason" aria-label="Search findings">
+            <select id="type" aria-label="Filter by finding type"><option value="">All types</option></select>
+          </div>
+          <div id="list"></div>
+          <button id="more" type="button" hidden>Show more</button>
+        </section>
+        <section id="detail" class="panel detail" aria-live="polite">
+          <p class="muted">Select a finding to inspect its measurements and evidence.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
+</body>
+</html>

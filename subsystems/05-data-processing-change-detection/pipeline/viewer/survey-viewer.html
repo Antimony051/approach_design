@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaveWatch Survey Viewer</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font: 14px/1.42 system-ui, sans-serif;
+    background: #111619;
+    color: #e7edf1;
+    --muted: #a7b6bd;
+    --edge: #34444c;
+    --accent: #70e2c4;
+  }
+  * { box-sizing: border-box; }
+  body { min-height: 100dvh; margin: 0; display: flex; flex-direction: column; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 9px 20px; border-bottom: 1px solid var(--edge); background: #182126;
+    padding: 12px 22px;
+  }
+  h1 { font-size: 20px; line-height: 1.1; font-weight: 650; margin: 0 0 5px; }
+  p { margin: 0; }
+  #stats { color: var(--muted); font-size: 12px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 15px; }
+  label { display: inline-flex; align-items: center; gap: 7px; }
+  select {
+    max-width: 100%; min-height: 34px; font: inherit; color: inherit; background: #25323a;
+    border: 1px solid var(--edge); border-radius: 4px; padding: 4px 8px;
+  }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  select:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  iframe { width: 100%; flex: 1; min-height: 520px; border: 0; display: block; }
+  #empty { margin: 35px 24px; color: var(--muted); }
+  [hidden] { display: none !important; }
+  @media (max-width: 640px) {
+    header { padding: 10px 12px; align-items: flex-start; }
+    iframe { min-height: 660px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>PaveWatch Survey Viewer</h1>
+    <p id="stats" aria-live="polite"></p>
+  </div>
+  <div class="controls" id="controls">
+    <label>Capture <select id="capture" aria-label="Survey capture"></select></label>
+    <a id="runLink" target="_blank" rel="noopener">Open capture</a>
+    <a id="tileLink">Tile index</a>
+  </div>
+</header>
+<iframe id="viewer" title="Orbit the survey mosaic and LiDAR cloud" hidden></iframe>
+<p id="empty" hidden>Run the terrain batch replay to add completed captures to this viewer.</p>
+<script src="survey-catalog.js"></script>
+<script>
+"use strict";
+const surveys = window.PaveWatchSurveys ?? [];
+const capture = document.getElementById("capture");
+const viewer = document.getElementById("viewer");
+const stats = document.getElementById("stats");
+const url = new URL(location.href);
+
+function showSurvey() {
+  const survey = surveys[capture.selectedIndex];
+  if (!survey) return;
+  const page = survey.folder + "/alignment-viewer.html";
+  viewer.src = page + "?embedded=1";
+  viewer.hidden = false;
+  document.getElementById("runLink").href = page;
+  document.getElementById("tileLink").href = survey.folder + "/tiles/index.jsonl";
+  const summary = [survey.frames + " camera poses", survey.areaM2 + " m²",
+    survey.gridMm + " mm/px", survey.tiles + " tiles"];
+  if (survey.bridges) summary.push(survey.bridges + " motion-prior links");
+  stats.textContent = summary.join(" · ");
+  url.searchParams.set("run", survey.id);
+  if (location.protocol !== "file:") history.replaceState(null, "", url);
+}
+
+if (surveys.length) {
+  for (const survey of surveys) {
+    capture.add(new Option(survey.time + " · " + survey.areaM2 + " m²", survey.id));
+  }
+  const requested = url.searchParams.get("run");
+  const initial = surveys.findIndex(survey => survey.id === requested);
+  const quickView = surveys.reduce((best, survey, i) => {
+    const current = surveys[best];
+    return survey.bridges < current.bridges ||
+      (survey.bridges === current.bridges && survey.frames < current.frames) ? i : best;
+  }, 0);
+  capture.selectedIndex = initial >= 0 ? initial : quickView;
+  capture.addEventListener("change", showSurvey);
+  showSurvey();
+} else {
+  document.getElementById("controls").hidden = true;
+  document.getElementById("empty").hidden = false;
+}
+</script>
+</body>
+</html>

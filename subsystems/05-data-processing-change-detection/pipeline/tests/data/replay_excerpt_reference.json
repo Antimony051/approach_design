@@ -1,0 +1,8 @@
+{
+  "capture": "20261128T225114134411Z_button",
+  "first_frame": 150,
+  "frames": 100,
+  "lidar_heldout_p50_mm": 1.4013,
+  "visual_heldout_p50_mm": 3.4272,
+  "registration_residual_mm": 0.8505
+}

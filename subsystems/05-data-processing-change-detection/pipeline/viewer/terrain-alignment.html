@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaveWatch · Terrain alignment</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font: 14px/1.45 system-ui, sans-serif;
+    color: #e7edf1;
+    background: #111619;
+    --secondary: #a7b6bd;
+    --line: #34444c;
+    --accent: #70e2c4;
+  }
+  * { box-sizing: border-box; }
+  body { min-height: 100dvh; margin: 0; padding: 20px 24px 14px; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 6px 24px; padding-bottom: 15px; }
+  h1 { font-size: 25px; color: #f2f7f8; line-height: 1.22; margin: 0; font-weight: 650; }
+  header p, footer p { margin: 0; color: var(--secondary); }
+  body.embedded { padding: 10px 14px 10px; }
+  body.embedded header { display: none; }
+  body.embedded .viewport { height: calc(100dvh - 152px); }
+  .run { font: 12px ui-monospace, monospace; overflow-wrap: anywhere; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 19px; padding: 11px; border: 1px solid var(--line); background: #1a2328; }
+  .toolbar + .toolbar { border-top: 0; }
+  .control { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; white-space: nowrap; }
+  .segment { display: inline-flex; }
+  button, select {
+    font: inherit; padding: 5px 10px; min-height: 32px; color: inherit;
+    background: #25323a; border: 1px solid var(--line); border-radius: 4px;
+  }
+  button { cursor: pointer; }
+  button:hover, select:hover { border-color: #86a6b2; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .segment button { border-radius: 0; margin-left: -1px; }
+  .segment button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+  .segment button:last-child { border-radius: 0 4px 4px 0; }
+  .segment button[aria-pressed="true"] { background: #345851; color: #effffa; z-index: 1; border-color: #62ac9d; }
+  input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
+  input[type="range"] { width: 82px; margin: 0; }
+  input#offset { width: 148px; }
+  output { color: var(--accent); font: 12px ui-monospace, monospace; }
+  output#offsetValue { min-width: 48px; }
+  .viewport { flex: 1; position: relative; min-height: 380px; height: calc(100dvh - 200px); overflow: hidden; background: #10171a; border: 1px solid var(--line); border-top: 0; touch-action: none; cursor: grab; }
+  .viewport.dragging { cursor: grabbing; }
+  canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; }
+  canvas#points { pointer-events: none; }
+  aside.legend, .scale, .sample, #loading {
+    position: absolute; pointer-events: none; padding: 7px 10px; border-radius: 4px;
+    color: #dfeaed; background: rgba(18,25,30,.9); border: 1px solid #34444c;
+  }
+  aside.legend { top: 11px; right: 11px; width: 170px; }
+  #ramp { height: 5px; border-radius: 2px; margin: 6px 0 3px; }
+  .legend-endpoints { display: flex; justify-content: space-between; font: 11px ui-monospace, monospace; color: var(--secondary); }
+  .scale { left: 11px; bottom: 11px; min-width: 60px; text-align: center; font: 12px ui-monospace, monospace; }
+  #scaleBar { margin-top: 3px; border: 1px solid #d0e5e6; border-top: none; height: 5px; }
+  .sample { right: 11px; bottom: 11px; max-width: calc(100% - 130px); font: 12px/1.6 ui-monospace, monospace; }
+  #loading { inset: 50% auto auto 50%; transform: translate(-50%, -50%); max-width: 85%; text-align: center; }
+  [hidden] { display: none !important; }
+  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; margin-top: 8px; font-size: 12px; }
+  a { color: #a9e4d8; }
+  @media (max-width: 800px) {
+    body { padding: 12px; }
+    h1 { font-size: 21px; }
+    .toolbar { gap: 5px 13px; padding: 7px; }
+    .viewport { height: calc(100dvh - 270px); min-height: 315px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>PaveWatch terrain alignment</h1>
+  <p class="run" id="runId">Loading run</p>
+</header>
+
+<div class="toolbar" aria-label="Layers and point appearance">
+  <div class="segment" id="layers" aria-label="Visible layers">
+    <button type="button" data-layer="overlay" aria-pressed="true">Overlay</button>
+    <button type="button" data-layer="photo" aria-pressed="false">Mosaic</button>
+    <button type="button" data-layer="cloud" aria-pressed="false">LiDAR</button>
+  </div>
+  <label class="control">Mosaic surface
+    <select id="surface" disabled>
+      <option value="relief">LiDAR terrain</option>
+      <option value="flat">Flat (same poses)</option>
+    </select>
+  </label>
+  <label class="control">Point color
+    <select id="color">
+      <option value="intensity">Return intensity</option>
+      <option value="height">Height above reference plane</option>
+      <option value="relief">Local sweep relief</option>
+      <option value="time">Acquisition time</option>
+    </select>
+  </label>
+  <label class="control">LiDAR opacity <input id="opacity" type="range" min="5" max="100" value="52" aria-label="LiDAR opacity"></label>
+  <label class="control">Point size <input id="size" type="range" min="1" max="4" value="1" aria-label="Point size"></label>
+  <label class="control"><input id="filter" type="checkbox" checked> Pavement only</label>
+  <label class="control"><input id="track" type="checkbox"> Camera path</label>
+</div>
+
+<div class="toolbar" aria-label="Timing and navigation">
+  <label class="control" title="Positive values use a later rig pose for the same LiDAR return">
+    LiDAR time offset
+    <input id="offset" type="range" min="-250" max="250" step="1" value="0" aria-describedby="offsetHint">
+    <output id="offsetValue" for="offset">0 ms</output>
+  </label>
+  <button id="resetOffset" type="button">Reset offset</button>
+  <div class="segment" aria-label="View angle" id="angles">
+    <button type="button" data-angle="top" aria-pressed="true">Top-down</button>
+    <button type="button" data-angle="tilt" aria-pressed="false">Oblique</button>
+  </div>
+  <button id="fit" type="button">Fit run</button>
+  <button id="relief" type="button" hidden>Relief hotspot</button>
+</div>
+
+<main class="viewport" id="viewport" tabindex="0" aria-label="Orthomosaic and LiDAR points. Drag to orbit, Shift-drag to pan, scroll to zoom, or click a point for details.">
+  <canvas id="photo"></canvas>
+  <canvas id="points"></canvas>
+  <aside class="legend" id="legend">
+    <span id="legendTitle">Return intensity</span>
+    <div id="ramp"></div>
+    <div class="legend-endpoints"><span id="legendLow"></span><span id="legendHigh"></span></div>
+  </aside>
+  <div class="scale"><span id="scaleText"></span><div id="scaleBar"></div></div>
+  <div class="sample" id="sample" hidden></div>
+  <div id="loading" role="status">Loading mosaic and LiDAR returns…</div>
+</main>
+<footer>
+  <p id="offsetHint">Drag to orbit · Shift-drag or right-drag to pan · Scroll to zoom · Click to inspect. Positive offset uses a later rig pose.</p>
+  <p><span id="summary"></span> <a href="trajectory.csv">Camera XYZ</a> · <a href="README.md">Processing notes</a></p>
+</footer>
+
+<script src="alignment-data.js"></script>
+<script src="mosaic/index.js"></script>
+<script>
+"use strict";
+
+if (new URLSearchParams(location.search).get("embedded") === "1") document.body.classList.add("embedded");
+const $ = id => document.getElementById(id);
+const viewport = $("viewport");
+const photoCanvas = $("photo"), pointCanvas = $("points");
+const photoContext = photoCanvas.getContext("2d");
+const pointContext = pointCanvas.getContext("2d");
+const meta = window.PaveWatchAlignment;
+const mosaicIndex = window.PAVEWATCH_MOSAIC;
+const nativeTiles = new Map();
+const image = new Image();
+const flatImage = new Image();
+let flatImageLoad;
+let displayedImage = image;
+const format = new Intl.NumberFormat("en-US");
+const view = {x: 0, y: 0, scale: 100, angle: 0, pitch: 0};
+let width = 0, height = 0, dpr = 1;
+let layer = "overlay", layerDirty = true, frame = 0;
+let display, pixels, depthBuffer, poses, raw, world, flags, count = 0;
+let picked = -1, drag = null, finished = false;
+let fitScale = 0;
+
+const palettes = {
+  intensity: {title: "Return intensity", colors: ["#23404b", "#2d8f93", "#80dcca", "#faf2a7"]},
+  height: {title: "Height above reference plane", colors: ["#5595ff", "#24464d", "#bdcbc2", "#f9a252"]},
+  relief: {title: "Local sweep relief", colors: ["#5595ff", "#24464d", "#bdcbc2", "#f9a252"]},
+  time: {title: "Acquisition time", colors: ["#7154ba", "#4d98ed", "#57d9b5", "#f0da7a"]},
+};
+
+function unpack(base64) {
+  let compressed;
+  if (typeof Uint8Array.fromBase64 === "function") compressed = Uint8Array.fromBase64(base64);
+  else {
+    const str = atob(base64);
+    compressed = new Uint8Array(str.length);
+    for (let i = 0; i < str.length; i++) compressed[i] = str.charCodeAt(i);
+  }
+  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).arrayBuffer();
+}
+
+function readPoints(buffer) {
+  const input = new DataView(buffer);
+  if (buffer.byteLength !== count * 12) throw new Error("LiDAR data length is incorrect.");
+  const time = new Float64Array(count);
+  const cross = new Float32Array(count), depth = new Float32Array(count);
+  const intensity = new Uint16Array(count), relief = new Int16Array(count);
+  for (let i = 0, j = 0; i < count; i++, j += 12) {
+    time[i] = meta.pointEpochS + input.getUint32(j, true) / meta.tickRate;
+    cross[i] = input.getInt16(j + 4, true) * .001;
+    depth[i] = input.getInt16(j + 6, true) * .001;
+    intensity[i] = input.getUint16(j + 8, true);
+    relief[i] = input.getInt16(j + 10, true);
+  }
+  return {time, cross, depth, intensity, relief};
+}
+
+function registerPoints() {
+  const offset = +$("offset").value / 1000;
+  let active = 0, pavement = 0;
+  for (let i = 0; i < count; i++) {
+    const t = (raw.time[i] + offset - meta.poseStartS) / meta.poseStepS;
+    const lower = Math.floor(t);
+    if (lower < 0 || lower >= meta.poses - 1) {
+      flags[i] = 0;
+      continue;
+    }
+    const j = lower * 9, blend = t - lower;
+    const x = raw.cross[i], z = raw.depth[i];
+    for (let axis = 0; axis < 3; axis++) {
+      const k = j + axis * 3;
+      const a = poses[k] * x + poses[k + 1] * z + poses[k + 2];
+      const b = poses[k + 9] * x + poses[k + 10] * z + poses[k + 11];
+      world[axis][i] = a + (b - a) * blend;
+    }
+    flags[i] = Math.abs(raw.relief[i]) <= meta.reliefFilterMm ? 2 : 1;
+    active++;
+    pavement += +(flags[i] === 2);
+  }
+  $("summary").textContent = format.format($("filter").checked ? pavement : active) +
+    " points · " + meta.nativeHz.toFixed(0) + " Hz · " + format.format(1000 * meta.pixelSizeM) + " mm/px.";
+  layerDirty = false;
+}
+
+function palette(mode) {
+  return Uint32Array.from({length: 256}, (_, i) => {
+    const slot = i * (palettes[mode].colors.length - 1) / 255;
+    const k = Math.min(Math.floor(slot), palettes[mode].colors.length - 2);
+    const fraction = slot - k;
+    const a = parseInt(palettes[mode].colors[k].slice(1), 16);
+    const b = parseInt(palettes[mode].colors[k + 1].slice(1), 16);
+    const channel = shift => Math.round(((a >> shift) & 255) * (1 - fraction) + ((b >> shift) & 255) * fraction);
+    return (255 << 24) | (channel(0) << 16) | (channel(8) << 8) | channel(16);
+  });
+}
+
+function limits(mode) {
+  return {
+    intensity: meta.intensityRange,
+    height: [-35, 35],
+    relief: [-20, 20],
+    time: [0, meta.poseEndS],
+  }[mode];
+}
+
+function map() {
+  const c = Math.cos(view.angle), s = Math.sin(view.angle);
+  const planeScale = Math.cos(view.pitch), depthScale = Math.sin(view.pitch);
+  const ax = c * view.scale, ay = s * view.scale;
+  const bx = s * planeScale * view.scale, by = -c * planeScale * view.scale;
+  return {ax, ay, bx, by, bz: -depthScale * view.scale,
+    ox: width / 2 - ax * view.x - ay * view.y,
+    oy: height / 2 - bx * view.x - by * view.y};
+}
+
+function screen(x, y, z = 0, projection = map()) {
+  return [
+    projection.ax * x + projection.ay * y + projection.ox,
+    projection.bx * x + projection.by * y + projection.bz * z + projection.oy,
+  ];
+}
+
+function local(sx, sy) {
+  const {ax, ay, bx, by, ox, oy} = map();
+  const det = ax * by - ay * bx;
+  return [(by * (sx - ox) - ay * (sy - oy)) / det, (ax * (sy - oy) - bx * (sx - ox)) / det];
+}
+
+function fit() {
+  if (!finished || !width || !height) return;
+  const [left, bottom, right, top] = meta.bounds;
+  view.x = (left + right) / 2;
+  view.y = (top + bottom) / 2;
+  const c = Math.abs(Math.cos(view.angle)), s = Math.abs(Math.sin(view.angle));
+  const dx = right - left, dy = top - bottom;
+  const sceneX = c * dx + s * dy;
+  const sceneY = Math.cos(view.pitch) * (s * dx + c * dy);
+  const heightAllowance = Math.sin(view.pitch) * ($("track").checked ? 6.3 : 1.15);
+  view.scale = Math.min((width - 36) / sceneX, (height - 62) / (sceneY + heightAllowance));
+  fitScale = view.scale;
+  requestDraw();
+}
+
+function resize() {
+  const box = viewport.getBoundingClientRect();
+  width = box.width;
+  height = box.height;
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  for (const canvas of [photoCanvas, pointCanvas]) {
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+  }
+  display = pointContext.createImageData(pointCanvas.width, pointCanvas.height);
+  pixels = new Uint32Array(display.data.buffer);
+  depthBuffer = new Float32Array(pixels.length);
+  requestDraw();
+}
+
+function drawPhoto(proj) {
+  photoContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+  photoContext.clearRect(0, 0, width, height);
+  if (layer !== "cloud") {
+    const [left, bottom, right, top] = meta.bounds;
+    photoContext.setTransform(dpr * proj.ax, dpr * proj.bx, -dpr * proj.ay, -dpr * proj.by, dpr * proj.ox, dpr * proj.oy);
+    photoContext.drawImage(displayedImage, left, -top, right - left, top - bottom);
+    if (mosaicIndex && view.scale > .65 * displayedImage.width / (right - left)) {
+      const mode = displayedImage === flatImage ? "flat" : "image";
+      for (const item of mosaicIndex.tiles) {
+        const [x0, y0, x1, y1] = item.bounds_local_m;
+        const corners = [screen(x0, y0, 0, proj), screen(x0, y1, 0, proj),
+          screen(x1, y0, 0, proj), screen(x1, y1, 0, proj)];
+        if (corners.every(([u]) => u < 0) || corners.every(([u]) => u > width)
+            || corners.every(([, v]) => v < 0) || corners.every(([, v]) => v > height)) continue;
+        const name = item[mode];
+        let tile = nativeTiles.get(name);
+        if (!tile) {
+          tile = new Image();
+          tile.onload = requestDraw;
+          tile.src = "mosaic/" + name;
+          nativeTiles.set(name, tile);
+          if (nativeTiles.size > 32) nativeTiles.delete(nativeTiles.keys().next().value);
+        }
+        if (tile.complete && tile.naturalWidth) photoContext.drawImage(tile, x0, -y1, x1 - x0, y1 - y0);
+      }
+    }
+    photoContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  if ($("track").checked) {
+    photoContext.beginPath();
+    for (const [i, [x, y]] of meta.track.entries()) {
+      const [u, v] = screen(x, y, 0, proj);
+      if (i === 0) photoContext.moveTo(u, v);
+      else photoContext.lineTo(u, v);
+    }
+    photoContext.strokeStyle = "#ffdf86";
+    photoContext.lineWidth = 1.7;
+    photoContext.setLineDash([5, 4]);
+    photoContext.stroke();
+    photoContext.setLineDash([]);
+  }
+}
+
+function drawCameraHeights(proj) {
+  if (!$("track").checked || !view.pitch || !meta.trackZ) return;
+  photoContext.beginPath();
+  for (const [i, [x, y]] of meta.track.entries()) {
+    const [u, v] = screen(x, y, meta.trackZ[i], proj);
+    if (i === 0) photoContext.moveTo(u, v);
+    else photoContext.lineTo(u, v);
+  }
+  photoContext.strokeStyle = "#ffd280";
+  photoContext.lineWidth = 2;
+  photoContext.stroke();
+}
+
+function drawCloud(proj) {
+  const w = pointCanvas.width, h = pointCanvas.height;
+  pointContext.clearRect(0, 0, w, h);
+  pointCanvas.style.opacity = +$("opacity").value / 100;
+  if (layer === "photo") return;
+  pixels.fill(0);
+  depthBuffer.fill(-Infinity);
+  const mode = $("color").value, colors = palette(mode);
+  const [low, high] = limits(mode);
+  const range = 255 / Math.max(high - low, 1e-5);
+  const minFlag = $("filter").checked ? 2 : 1;
+  const radius = Math.floor(+$("size").value * dpr / 2);
+  const [x, y, z] = world;
+  const {ax, ay, bx, by, bz, ox, oy} = proj;
+  const sine = Math.sin(view.pitch), cosine = Math.cos(view.pitch);
+  const dx = sine * Math.sin(view.angle), dy = -sine * Math.cos(view.angle);
+  const moving = drag?.moved;
+  const capacity = moving ? 470000 : 2600000;
+  const zoomBenefit = Math.max(1, view.scale / (fitScale || view.scale));
+  const step = Math.max(1, Math.ceil(count / (capacity * Math.min(5, zoomBenefit))));
+  for (let i = 0; i < count; i += step) {
+    if (flags[i] < minFlag) continue;
+    const px = Math.floor((ax * x[i] + ay * y[i] + ox) * dpr);
+    const py = Math.floor((bx * x[i] + by * y[i] + bz * z[i] + oy) * dpr);
+    if (px < radius || px >= w - radius || py < radius || py >= h - radius) continue;
+    let sample;
+    if (mode === "intensity") sample = raw.intensity[i] === 65535 ? low : raw.intensity[i];
+    if (mode === "height") sample = z[i] * 1000;
+    if (mode === "relief") sample = raw.relief[i] === -32768 ? 0 : raw.relief[i];
+    if (mode === "time") sample = raw.time[i];
+    const value = colors[Math.max(0, Math.min(255, Math.round((sample - low) * range)))];
+    const depth = dx * x[i] + dy * y[i] + cosine * z[i];
+    for (let row = py - radius; row <= py + radius; row++) {
+      const begin = row * w + px - radius;
+      for (let j = begin; j <= begin + 2 * radius; j++) {
+        if (depth >= depthBuffer[j]) {
+          pixels[j] = value;
+          depthBuffer[j] = depth;
+        }
+      }
+    }
+  }
+  let addedMarker = false;
+  if (picked >= 0 && flags[picked] >= minFlag) {
+    pointContext.putImageData(display, 0, 0);
+    const [sx, sy] = screen(x[picked], y[picked], z[picked], proj);
+    pointContext.beginPath();
+    pointContext.arc(sx * dpr, sy * dpr, 6 * dpr, 0, Math.PI * 2);
+    pointContext.strokeStyle = "#fff";
+    pointContext.lineWidth = 1.6 * dpr;
+    pointContext.stroke();
+    addedMarker = true;
+  }
+  if (!addedMarker) pointContext.putImageData(display, 0, 0);
+}
+
+function updateHud() {
+  const mode = $("color").value, [low, high] = limits(mode);
+  const units = mode === "height" || mode === "relief" ? " mm" : mode === "time" ? " s" : "";
+  $("legend").hidden = layer === "photo";
+  $("ramp").style.background = "linear-gradient(90deg," + palettes[mode].colors.join(",") + ")";
+  $("legendTitle").textContent = palettes[mode].title;
+  $("legendLow").textContent = low.toFixed(0) + units;
+  $("legendHigh").textContent = high.toFixed(mode === "time" ? 1 : 0) + units;
+  const scale = [10, 5, 2, 1, .5, .2, .1, .05].find(s => s * view.scale <= 112) || .02;
+  $("scaleBar").style.width = (scale * view.scale).toFixed(1) + "px";
+  $("scaleText").textContent = scale >= 1 ? scale + " m" : Math.round(scale * 100) + " cm";
+  const active = picked >= 0 && flags[picked] >= ($("filter").checked ? 2 : 1) && layer !== "photo";
+  $("sample").hidden = !active;
+  if (active) {
+    const [x, y, z] = world;
+    const rssi = raw.intensity[picked] === 65535 ? "—" : raw.intensity[picked];
+    $("sample").textContent = "X " + x[picked].toFixed(3) + " m · Y " + y[picked].toFixed(3) +
+      " m · Z " + (1000 * z[picked]).toFixed(0) + " mm · t " + raw.time[picked].toFixed(3) +
+      " s · RSSI " + rssi;
+  }
+}
+
+function requestDraw() {
+  if (frame || !finished) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    if (layerDirty) registerPoints();
+    const proj = map();
+    drawPhoto(proj);
+    drawCameraHeights(proj);
+    drawCloud(proj);
+    updateHud();
+  });
+}
+
+function zoomAt(u, v, multiplier) {
+  const [x, y] = local(u, v);
+  view.scale = Math.max(.6, Math.min(5000, view.scale * multiplier));
+  const [afterX, afterY] = local(u, v);
+  view.x += x - afterX;
+  view.y += y - afterY;
+  requestDraw();
+}
+
+function orbit(yaw, pitch) {
+  view.angle = (view.angle + yaw) % (2 * Math.PI);
+  view.pitch = Math.max(0, Math.min(1.51, view.pitch + pitch));
+  for (const button of $("angles").querySelectorAll("button")) button.setAttribute("aria-pressed", false);
+  requestDraw();
+}
+
+function selectPoint(u, v) {
+  if (layer === "photo") return;
+  const p = map(), minFlag = $("filter").checked ? 2 : 1;
+  const [x, y, z] = world;
+  let closest = 9 * 9;
+  picked = -1;
+  for (let i = 0; i < count; i++) {
+    if (flags[i] < minFlag) continue;
+    const dx = p.ax * x[i] + p.ay * y[i] + p.ox - u;
+    const dy = p.bx * x[i] + p.by * y[i] + p.bz * z[i] + p.oy - v;
+    const squared = dx * dx + dy * dy;
+    if (squared < closest) {
+      picked = i;
+      closest = squared;
+    }
+  }
+  requestDraw();
+}
+
+function mousePosition(event) {
+  const box = viewport.getBoundingClientRect();
+  return [event.clientX - box.left, event.clientY - box.top];
+}
+
+function changeOffset() {
+  const value = +$("offset").value;
+  $("offsetValue").textContent = (value > 0 ? "+" : "") + value + " ms";
+  layerDirty = true;
+  requestDraw();
+}
+
+$("offset").addEventListener("input", changeOffset);
+$("resetOffset").onclick = () => { $("offset").value = 0; changeOffset(); };
+$("filter").addEventListener("change", () => { layerDirty = true; requestDraw(); });
+$("surface").addEventListener("change", async event => {
+  const select = event.currentTarget;
+  $("loading").hidden = true;
+  if (select.value === "relief") {
+    displayedImage = image;
+    requestDraw();
+    return;
+  }
+  if (!flatImageLoad) {
+    flatImage.src = mosaicIndex ? "orthomosaic-flat-preview.png" : "orthomosaic-flat.png";
+    flatImageLoad = flatImage.decode();
+  }
+  try {
+    await flatImageLoad;
+    if (select.value === "flat") {
+      displayedImage = flatImage;
+      requestDraw();
+    }
+  } catch (_) {
+    flatImageLoad = undefined;
+    if (select.value === "flat") {
+      select.value = "relief";
+      $("loading").textContent = "The flat-mosaic comparison could not be loaded.";
+      $("loading").hidden = false;
+    }
+  }
+});
+for (const id of ["color", "opacity", "size", "track"]) $(id).addEventListener("input", requestDraw);
+$("fit").onclick = fit;
+for (const button of $("layers").querySelectorAll("button")) button.onclick = () => {
+  layer = button.dataset.layer;
+  for (const control of $("layers").querySelectorAll("button")) control.setAttribute("aria-pressed", control === button);
+  requestDraw();
+};
+for (const button of $("angles").querySelectorAll("button")) button.onclick = () => {
+  view.pitch = button.dataset.angle === "tilt" ? .85 : 0;
+  view.angle = view.pitch ? -.13 : 0;
+  for (const control of $("angles").querySelectorAll("button")) control.setAttribute("aria-pressed", control === button);
+  requestDraw();
+};
+$("relief").onclick = () => {
+  [view.x, view.y] = meta.reliefFocus;
+  view.scale = Math.max(70, Math.min(width / 4, height / 2.4));
+  requestDraw();
+};
+
+viewport.addEventListener("wheel", event => {
+  if (!finished) return;
+  event.preventDefault();
+  zoomAt(...mousePosition(event), Math.exp(-event.deltaY * .0015));
+}, {passive: false});
+viewport.addEventListener("pointerdown", event => {
+  if (!finished || drag || ![0, 1, 2].includes(event.button)) return;
+  if (event.button !== 0) event.preventDefault();
+  viewport.setPointerCapture(event.pointerId);
+  const position = mousePosition(event);
+  drag = {position, point: position, moved: false, pointerId: event.pointerId,
+    pan: event.button !== 0 || event.shiftKey, select: event.button === 0 && !event.shiftKey};
+});
+viewport.addEventListener("pointermove", event => {
+  if (drag?.pointerId !== event.pointerId) return;
+  const next = mousePosition(event);
+  if (Math.hypot(next[0] - drag.point[0], next[1] - drag.point[1]) > 3) drag.moved = true;
+  if (drag.moved) {
+    if (drag.pan) {
+      const [x0, y0] = local(...drag.position), [x1, y1] = local(...next);
+      view.x += x0 - x1;
+      view.y += y0 - y1;
+    } else {
+      orbit((next[0] - drag.position[0]) * .007, (next[1] - drag.position[1]) * .006);
+    }
+    viewport.classList.add("dragging");
+    requestDraw();
+  }
+  drag.position = next;
+});
+viewport.addEventListener("pointerup", event => {
+  if (drag?.pointerId !== event.pointerId) return;
+  if (!drag.moved && drag.select) selectPoint(...mousePosition(event));
+  drag = null;
+  viewport.classList.remove("dragging");
+  requestDraw();
+});
+viewport.addEventListener("pointercancel", () => {
+  drag = null;
+  viewport.classList.remove("dragging");
+  requestDraw();
+});
+viewport.addEventListener("contextmenu", event => event.preventDefault());
+viewport.addEventListener("keydown", event => {
+  if (!finished) return;
+  const pan = {ArrowLeft: [-60, 0], ArrowRight: [60, 0], ArrowUp: [0, -60], ArrowDown: [0, 60]};
+  if (event.key in pan) {
+    const [u, v] = pan[event.key], [x, y] = local(width / 2 + u, height / 2 + v);
+    view.x = x; view.y = y;
+  } else if (event.key === "+" || event.key === "=") zoomAt(width / 2, height / 2, 1.3);
+  else if (event.key === "-") zoomAt(width / 2, height / 2, 1 / 1.3);
+  else if (event.key === "0") fit();
+  else if (event.key === "Escape") picked = -1;
+  else if (event.key.toLowerCase() === "q") orbit(-.14, 0);
+  else if (event.key.toLowerCase() === "e") orbit(.14, 0);
+  else if (event.key.toLowerCase() === "w") orbit(0, .10);
+  else if (event.key.toLowerCase() === "s") orbit(0, -.10);
+  else return;
+  event.preventDefault();
+  requestDraw();
+});
+
+async function init() {
+  try {
+    if (!meta) throw new Error("Keep alignment-data.js in the same folder as this viewer.");
+    image.src = mosaicIndex ? "orthomosaic-preview.png" : "orthomosaic.png";
+    const [poseBuffer, pointBuffer] = await Promise.all([unpack(meta.poseGzip), unpack(meta.pointGzip), image.decode()]);
+    count = meta.points;
+    poses = new Float32Array(poseBuffer);
+    if (poses.length !== 9 * meta.poses) throw new Error("Rig pose data length is incorrect.");
+    raw = readPoints(pointBuffer);
+    delete meta.poseGzip;
+    delete meta.pointGzip;
+    flags = new Uint8Array(count);
+    world = [new Float32Array(count), new Float32Array(count), new Float32Array(count)];
+    $("runId").textContent = meta.run;
+    $("relief").hidden = !meta.reliefFocus;
+    $("surface").value = "relief";
+    $("surface").disabled = false;
+    finished = true;
+    resize();
+    fit();
+    new ResizeObserver(resize).observe(viewport);
+    $("loading").hidden = true;
+  } catch (error) {
+    $("loading").textContent = "Could not load the alignment viewer. " + error.message;
+    console.error(error);
+  }
+}
+
+init();
+</script>
+</body>
+</html>

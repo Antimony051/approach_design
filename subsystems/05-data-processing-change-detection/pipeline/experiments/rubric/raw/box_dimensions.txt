@@ -1,0 +1,14 @@
+TEST BOX DIMENSIONS
+All measurements are in centimeters (cm).
+
+Box ID  Height (cm)  Width (cm)  Length (cm)
+1       6.6          6.5         12.9
+2       9.8          6.5         12.0
+3       3.9          6.7          8.1
+4       2.6          8.3         14.6
+5       8.2          7.9          8.9
+6       5.0          5.0         10.2
+7       8.3          8.4         10.4
+8       5.5          4.9          7.5
+9       1.7          6.1          6.5
+10      2.0          8.0         21.1

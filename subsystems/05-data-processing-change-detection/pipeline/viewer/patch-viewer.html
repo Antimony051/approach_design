@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaveWatch Patch Viewer</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font: 15px/1.45 system-ui, sans-serif;
+    color: #ebeff1;
+    background: #111719;
+    --panel: #182023;
+    --control: #222e32;
+    --edge: #344246;
+    --muted: #aab8bd;
+    --accent: #81e7cf;
+    --mono: ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  [hidden] { display: none !important; }
+  h1, h2, h3, p, dl, dd, figure { margin: 0; }
+  header { padding: 16px 24px; border-bottom: 1px solid var(--edge); background: var(--panel); }
+  h1 { font-size: 21px; font-weight: 660; letter-spacing: -.025em; }
+  h1 span { color: var(--accent); }
+  h2 { font-size: 18px; font-weight: 650; }
+  h3 { font-size: 15px; font-weight: 650; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  label { color: var(--muted); }
+  small, .muted { color: var(--muted); }
+  .mono { font-family: var(--mono); }
+  button, select, input { font: inherit; }
+  button, select {
+    background: var(--control);
+    color: inherit;
+    border: 1px solid var(--edge);
+    border-radius: 5px;
+    min-height: 36px;
+    padding: 5px 9px;
+  }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  input[type="range"] { width: 88px; accent-color: var(--accent); }
+  input[type="number"] {
+    width: 58px;
+    min-height: 36px;
+    padding: 4px 6px;
+    color: inherit;
+    background: var(--control);
+    border: 1px solid var(--edge);
+    border-radius: 5px;
+  }
+  main { display: grid; grid-template-columns: 310px minmax(0, 1fr) 254px; min-height: calc(100dvh - 64px); }
+  .gallery, .details { background: var(--panel); padding: 18px; min-width: 0; }
+  .gallery { border-right: 1px solid var(--edge); }
+  .details { border-left: 1px solid var(--edge); }
+  .gallery label { display: grid; gap: 4px; margin-bottom: 12px; font-size: 13px; }
+  .gallery select { width: 100%; }
+  .gallery-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 19px 0 10px; }
+  .tiles {
+    display: grid;
+    align-content: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 8px;
+    row-gap: 9px;
+    padding: 4px;
+    margin: -4px;
+    max-height: calc(100dvh - 262px);
+    scrollbar-width: thin;
+    overflow: auto;
+  }
+  .checker {
+    background-color: #191e21;
+    background-image: conic-gradient(#242c2f 25%, #191e21 0 50%, #242c2f 0 75%, #191e21 0);
+    background-size: 18px 18px;
+  }
+  .tile { padding: 3px; min-width: 0; text-align: left; }
+  .tile img { display: block; width: 100%; aspect-ratio: 1; border-radius: 2px; }
+  .tile span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10px/1.5 var(--mono); padding: 4px 2px 2px; }
+  .tile[aria-current="true"] { border-color: var(--accent); color: var(--accent); background: #233833; }
+  .workspace { min-width: 0; padding: 18px 22px 22px; }
+  .toolbar, .layers { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .toolbar { margin-bottom: 15px; }
+  .toolbar h2 { overflow-wrap: anywhere; }
+  .stepper, .layers label { display: flex; align-items: center; gap: 8px; }
+  .stepper button { min-width: 38px; }
+  #position { text-align: center; min-width: 74px; font-size: 13px; }
+  .layers { margin-bottom: 12px; font-size: 13px; }
+  #feature-controls, #evidence-controls { justify-content: flex-start; column-gap: 14px; }
+  #proposal-thresholds {
+    margin-bottom: 12px;
+    padding: 8px 11px;
+    border: 1px solid var(--edge);
+    border-radius: 5px;
+    background: var(--panel);
+    font-size: 13px;
+  }
+  #proposal-thresholds summary { cursor: pointer; font-weight: 650; }
+  .threshold-form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 12px; padding-top: 8px; }
+  #threshold-fields { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: end; gap: 8px 14px; }
+  #threshold-fields label { display: grid; gap: 3px; }
+  #threshold-fields input { width: 74px; }
+  .stage {
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    background: #0c1012;
+    border: 1px solid var(--edge);
+    border-radius: 7px;
+  }
+  #inspection:has(#feature-controls:not([hidden]), #evidence-controls:not([hidden])) { --patch-vertical-space: 343px; }
+  #inspection:has(#proposal-thresholds[open]:not([hidden])) { --patch-vertical-space: 460px; }
+  .patch-image {
+    position: relative;
+    width: min(100%, max(330px, calc(100dvh - var(--patch-vertical-space, 295px))), 704px);
+    aspect-ratio: 1;
+  }
+  #rgb, #overlay { display: block; width: 100%; height: 100%; position: absolute; inset: 0; image-rendering: pixelated; }
+  #overlay { pointer-events: none; }
+  #rgb { cursor: crosshair; }
+  #marker, #evidence-marker {
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #000;
+    position: absolute;
+    translate: -50% -50%;
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+  }
+  #evidence-marker { border-color: var(--accent); border-radius: 2px; }
+  #legend { min-height: 44px; padding-top: 10px; }
+  #legend p, #status { font-size: 13px; color: var(--muted); }
+  .scale { max-width: 270px; }
+  .gradient { height: 7px; border-radius: 2px; background: linear-gradient(90deg, #4654ce, #2ba8d4, #56d4a5, #f4dc63, #f08a50); }
+  .ticks, .swatches { display: flex; flex-wrap: wrap; gap: 6px 13px; align-items: center; }
+  .ticks { justify-content: space-between; font: 12px/1.8 var(--mono); }
+  .swatches span::before { display: inline-block; content: ""; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; background: var(--swatch); }
+  .section + .section { border-top: 1px solid var(--edge); margin-top: 16px; padding-top: 15px; }
+  .details dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 6px; margin: 12px 0; font-size: 13px; }
+  dt { color: var(--muted); }
+  dd { text-align: right; font-family: var(--mono); }
+  .details p { font-size: 13px; margin-top: 8px; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 8px 13px; font-size: 13px; }
+  #sweep-choice, #evidence-choice { width: 100%; margin-top: 8px; }
+  #sweep-profile { margin-top: 15px; padding-top: 11px; border-top: 1px solid var(--edge); }
+  #sweep-profile canvas { display: block; width: 100%; max-width: 760px; height: auto; }
+  #sweep-profile .swatches, #profile-probe { font-size: 12px; }
+  #profile-probe { min-height: 1.5em; margin-top: 4px; }
+  #initial { margin: 24px; }
+  @media (max-width: 1100px) {
+    main { grid-template-columns: 246px minmax(0, 1fr) 227px; }
+    .workspace { padding-inline: 14px; }
+    .gallery, .details { padding-inline: 13px; }
+  }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 220px minmax(0, 1fr); }
+    .gallery { grid-row: span 2; }
+    .details { grid-column: 2; border-left: 0; border-top: 1px solid var(--edge); }
+    .details dl { max-width: 360px; }
+  }
+  @media (max-width: 570px) {
+    header { padding: 12px 14px; }
+    main { display: flex; flex-direction: column; }
+    .gallery { border-right: 0; border-bottom: 1px solid var(--edge); }
+    .gallery-heading { margin-top: 11px; }
+    .tiles { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); max-height: 126px; }
+    .patch-image { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+  <h1><span>PaveWatch</span> Patch Viewer</h1>
+  <a id="findings-link" href="/findings" style="color:var(--accent)" hidden>Findings review</a>
+</header>
+<p id="initial" role="status">Loading replay patches…</p>
+<main hidden>
+  <aside class="gallery" aria-labelledby="patch-list-title">
+    <label>Capture <select id="capture"></select></label>
+    <label>LiDAR returns
+      <select id="filter">
+        <option value="all">All patches</option>
+        <option value="with">With returns</option>
+        <option value="without">Without returns</option>
+      </select>
+    </label>
+    <div class="gallery-heading"><h2 id="patch-list-title">Patches</h2><small id="count"></small></div>
+    <div id="tiles" class="tiles"></div>
+  </aside>
+  <section class="workspace" aria-labelledby="title">
+    <div class="toolbar">
+      <h2 id="title" class="mono">Patch</h2>
+      <div class="stepper" aria-label="Patch navigation">
+        <button id="prev" type="button" aria-label="Previous patch" title="Previous patch (←)">←</button>
+        <span id="position" class="mono muted"></span>
+        <button id="next" type="button" aria-label="Next patch" title="Next patch (→)">→</button>
+      </div>
+    </div>
+    <div id="inspection" hidden>
+      <div class="layers">
+        <label>Layer
+          <select id="layer">
+            <option value="rgb">RGB only</option>
+            <option value="elevation" selected>LiDAR elevation</option>
+            <option value="intensity">LiDAR intensity</option>
+            <option value="evidence">Detection evidence</option>
+            <option value="features">LiDAR features</option>
+            <option value="support">Surface support</option>
+          </select>
+        </label>
+        <label>Overlay opacity <input id="opacity" type="range" min="0" max="100" value="85"></label>
+      </div>
+      <div id="feature-controls" class="layers" hidden>
+        <label>Filter
+          <select id="feature-mode">
+            <option value="sweeps">Sweep geometry</option>
+            <option value="combined">Combined lines</option>
+            <option value="intensity">Intensity lines</option>
+            <option value="height">Time-of-flight lines</option>
+            <option value="relief">Surface relief</option>
+          </select>
+        </label>
+        <label id="sweep-review-control" hidden><input type="checkbox" id="sweep-unresolved"> Show unresolved</label>
+        <label id="feature-width-control">Feature width
+          <select id="feature-width">
+            <option value="15">15 cm</option>
+            <option value="30" selected>30 cm</option>
+            <option value="60">60 cm</option>
+          </select>
+        </label>
+        <label id="feature-intensity-control">Min intensity contrast
+          <input type="number" id="feature-intensity" min="0.5" max="100" step="0.5" value="4"> %
+        </label>
+        <label id="feature-height-control">Min height response
+          <input type="number" id="feature-height" min="0.5" max="100" step="0.5" value="3.5"> mm
+        </label>
+      </div>
+      <div id="evidence-controls" class="layers" hidden>
+        <label>Cue
+          <select id="evidence-cue">
+            <option value="lines">Camera narrow lines</option>
+            <option value="patches">Camera patches and boundaries</option>
+            <option value="lidar">LiDAR relief and steps</option>
+          </select>
+        </label>
+        <label id="evidence-patch-control" hidden>Signal
+          <select id="evidence-patch">
+            <option value="mser">Stable regions</option>
+            <option value="texture">Texture contrast</option>
+          </select>
+        </label>
+        <label id="evidence-lidar-control" hidden>Signal
+          <select id="evidence-lidar">
+            <option value="relief">Signed relief</option>
+            <option value="steps">Step jumps</option>
+          </select>
+        </label>
+        <label>View
+          <select id="evidence-view">
+            <option value="proposals">Proposals</option>
+            <option value="responses">Responses</option>
+            <option value="coverage">Coverage</option>
+          </select>
+        </label>
+      </div>
+      <details id="proposal-thresholds" open hidden>
+        <summary>Proposal thresholds</summary>
+        <div class="threshold-form">
+          <div id="threshold-fields"></div>
+          <button id="threshold-reset" type="button" disabled>Reset defaults</button>
+        </div>
+      </details>
+      <figure>
+        <div class="stage">
+          <div class="patch-image checker">
+            <img id="rgb" alt="Selected pavement patch">
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <span id="marker" aria-hidden="true" hidden></span>
+            <span id="evidence-marker" aria-hidden="true" hidden></span>
+          </div>
+        </div>
+        <figcaption id="legend"></figcaption>
+      </figure>
+      <section id="sweep-profile" aria-labelledby="profile-title" hidden>
+        <h3 id="profile-title">Measured cross-section</h3>
+        <canvas id="profile-chart" width="760" height="205" role="img"
+          aria-label="Measured returns and the fitted shape relative to the local pavement plane"></canvas>
+        <div class="swatches">
+          <span style="--swatch:#9baeb4">Discovery returns</span>
+          <span style="--swatch:#81e7cf">Held-out returns</span>
+          <span style="--swatch:#ffe0a5">Shape fit</span>
+        </div>
+        <p class="muted" id="profile-probe"></p>
+      </section>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+  <aside id="details" class="details" aria-labelledby="patch-details-title">
+    <section class="section">
+      <h3 id="patch-details-title">Patch details</h3>
+      <dl id="stats"></dl>
+      <div class="downloads"><a id="rgb-link" target="_blank" rel="noopener">Open PNG</a><a id="npz-link" download>Download NPZ</a></div>
+    </section>
+    <section id="evidence-details" class="section" hidden>
+      <h3>Evidence at pixel</h3>
+      <p id="evidence-note" class="muted" role="status"></p>
+      <dl id="evidence-pixel" aria-live="polite"></dl>
+      <div id="evidence-proposal" class="section" hidden>
+        <h3>Proposal</h3>
+        <select id="evidence-choice" aria-label="Evidence proposal"></select>
+        <dl id="evidence-stats" aria-live="polite"></dl>
+      </div>
+    </section>
+    <section id="feature-details" class="section" hidden>
+      <h3>Feature response</h3>
+      <p id="feature-readout" class="muted" role="status"></p>
+      <dl id="feature-values" aria-live="polite"></dl>
+    </section>
+    <section id="sweep-details" class="section" hidden>
+      <h3>Geometry findings</h3>
+      <select id="sweep-choice" aria-label="Geometry finding" hidden></select>
+      <p id="sweep-note" class="muted" role="status"></p>
+      <dl id="sweep-stats" aria-live="polite"></dl>
+    </section>
+    <section class="section">
+      <h3>Selected return</h3>
+      <p id="point-status" class="muted" role="status"></p>
+      <dl id="point" aria-live="polite"></dl>
+    </section>
+  </aside>
+</main>
+<script src="sweep-review.js" defer></script>
+<script src="evidence-review.js" defer></script>
+<script src="patch-viewer.js" defer></script>
+</body>
+</html>

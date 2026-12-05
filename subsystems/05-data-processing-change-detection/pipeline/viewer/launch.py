@@ -1,5 +1,6 @@
 """Choose a PaveWatch viewer from the Linux desktop."""
 
+import argparse
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -40,9 +41,11 @@ def capture_time(run):
     return stamp.astimezone().strftime("%b %d %H:%M:%S %Z")
 
 
-def findings():
+def findings(workspace=REPO):
     entries = []
-    for base in (REPO / "results", REPO / "runs"):
+    roots = (REPO,) if workspace == REPO else (REPO, workspace, workspace / "pavewatch-pipeline")
+    bases = dict.fromkeys((root / name).resolve() for root in roots for name in ("results", "runs"))
+    for base in bases:
         for folder, directories, files in os.walk(base):
             directories[:] = [name for name in directories
                               if not name.startswith(".") and name not in {"source", "replay", "evidence", "coverage"}]
@@ -66,15 +69,18 @@ def findings():
     return sorted(entries, key=lambda entry: (entry.run, entry.modified), reverse=True)
 
 
-def other_viewers():
-    reviews = REPO / "reviews"
-    survey = REPO / "viewer"
+def other_viewers(workspace=REPO):
+    reviews = workspace / "reviews"
+    survey = workspace / "viewer" / "survey-viewer.html"
+    registered = workspace / "viewer" / "binned-lidar-registered.html"
+    builtin = REPO / "viewer"
     choices = [
         Viewer("Patch viewer · all captures", reviews / "field-calibrated", "--reviews"),
-        Viewer("3D survey", survey / "survey-viewer.html"),
+        Viewer("3D survey", survey if survey.is_file() else builtin / "survey-viewer.html"),
         Viewer("Camera and LiDAR alignment", reviews / "alignment" / "index.html"),
         Viewer("Surface review · November 18 sessions", reviews / "2026-11-18" / "index.html"),
-        Viewer("LiDAR point cloud · open a PLY file", survey / "lidar_viewer.html"),
+        Viewer("Registered LiDAR archive", registered if registered.is_file() else builtin / registered.name),
+        Viewer("LiDAR point cloud · open a PLY file", builtin / "lidar_viewer.html"),
     ]
     available = [entry for entry in choices if entry.path.exists()]
     if (PORTAL / "backend" / "app" / "main.py").is_file():
@@ -153,6 +159,14 @@ def open_viewer(entry):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workspace", type=Path, default=REPO,
+                        help="Also browse findings and review pages in an existing data workspace.")
+    args = parser.parse_args()
+    workspace = args.workspace.expanduser().resolve()
+    if not workspace.is_dir():
+        parser.error(f"Workspace directory does not exist: {workspace}")
+
     window = tk.Tk()
     window.title("PaveWatch viewers")
     window.geometry("610x445")
@@ -180,8 +194,8 @@ def main():
     tool_rows = list_view(tools)
     versions = tk.BooleanVar()
     status = tk.StringVar()
-    all_saved = findings()
-    available = {saved_rows: [], tool_rows: other_viewers()}
+    all_saved = findings(workspace)
+    available = {saved_rows: [], tool_rows: other_viewers(workspace)}
 
     def fill(rows):
         rows.delete(0, "end")

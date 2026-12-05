@@ -8,6 +8,17 @@ The implementation comes from the November 2026 `pavewatch-pipeline` workspace a
 
 From the design repository root, enter `subsystems/05-data-processing-change-detection/pipeline`. The commands below use Python 3.12 and UV with the pinned dependencies in `requirements.txt`. Copy or link recording directories into `collections_v2/`, or pass an absolute path. Generated replay, findings, and review outputs can go under `runs/`, `results/`, or `reviews/`.
 
+## Import Pi recordings
+
+On a Linux desktop with Tk, mount the Raspberry Pi card's root filesystem and open the import utility.
+
+```bash
+./bin/pavewatch-import
+./bin/pavewatch-import --source /path/to/mounted/rootfs
+```
+
+Select the runs and choose a destination such as `collections_v2/`. The importer verifies the copied files with SHA-256 and checks the original recorder hashes where available. It publishes each run after verification and rejects an existing destination with the same run name.
+
 ## Run an existing replay
 
 The following example processes the November 28 22:51:14 field run. Set the capture and replay paths to your exported files.
@@ -39,7 +50,14 @@ The output contains `replay/` and `findings/`. Use `--checkpoint PATH` to save o
 
 ## Review locally
 
-On Linux, run `uv run --no-project --python 3.12 python viewer/launch.py` to open the desktop viewer picker. It lists saved Findings runs, the patch viewer, and the survey and alignment viewers available in the workspace. It starts local viewer services on demand. The desktop picker uses Tk, `xdg-open`, and the systemd user session.
+On Linux, use the desktop picker to open saved findings, survey maps, camera/LiDAR alignment, and point clouds. It uses Tk, `xdg-open`, and the systemd user session for local viewer services. Pass `--workspace` to browse existing reviews and findings from the original `data_processing` workspace.
+
+```bash
+./bin/pavewatch-viewers
+./bin/pavewatch-viewers --workspace /path/to/data_processing
+```
+
+In **Other viewers**, open **Registered LiDAR archive** and choose an original registered preview HTML file or its embedded archive JSON. The view supports camera-track and constant-speed placement, vertical exaggeration, and the mosaic overlay. With the original workspace selected, the picker can open its archived preview directly. The [PLY viewer](viewer/lidar_viewer.html) opens quicklook point clouds. The [3D survey viewer](viewer/survey-viewer.html) lists replay products after `terrain_batch.py` writes the catalog.
 
 ```bash
 uv run --no-project --python 3.12 --with-requirements requirements.txt \
@@ -101,7 +119,7 @@ Results are staged in a temporary directory and published after success. Choose 
 
 ## Source and checks
 
-- The [acquisition subsystem](../../03-sensor-payload-acquisition/recorder/README.md) contains the Collection V2 recorder for Raspberry Pi OS. On a workstation with Tk, run `python export_pi_runs.py` to transfer and verify run directories from a mounted survey card.
+- The [acquisition subsystem](../../03-sensor-payload-acquisition/recorder/README.md) contains the Collection V2 recorder for Raspberry Pi OS.
 - `terrain_*.py`, `mosaic_camera.py`, `lidar_motion.py`, and `alignment/` implement replay and calibration.
 - `pavement/` contains the sweep, LiDAR relief and intensity, and camera cue detectors shared by the findings and patch review code.
 - `legacy/` reads the older survey recordings and quicklook PLY files. From the pipeline root, run `python -m legacy.survey_analyze CAPTURE_OR_PLY --out reviews/legacy` in the UV environment.

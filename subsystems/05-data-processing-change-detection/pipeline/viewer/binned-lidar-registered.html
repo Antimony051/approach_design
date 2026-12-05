@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registered LiDAR archive</title>
+<style>
+  :root { color-scheme:dark; --bg:#0e1419; --ink:#edf3f7; --muted:#acc0cb; --border:#32424d; --panel:#19232c; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui,sans-serif; }
+  #canvas { position:fixed; inset:0; touch-action:none; }
+  #panel { position:fixed; top:14px; left:14px; width:min(286px,calc(100vw - 28px)); max-height:calc(100% - 28px);
+           overflow:auto; padding:15px; border:1px solid var(--border); border-radius:9px; background:var(--panel); }
+  h1 { font-size:16px; margin:0 0 4px; }
+  .muted { color:var(--muted); font-size:12px; margin:0; }
+  .field { margin-top:12px; }
+  .field > label { display:block; margin-bottom:5px; }
+  input[type=file] { max-width:100%; }
+  fieldset { border:0; margin:0; padding:0; min-width:0; }
+  fieldset:disabled { opacity:.55; }
+  select,button { background:#111b23; color:var(--ink); border:1px solid var(--border); border-radius:5px; font:inherit; padding:6px 9px; }
+  select { width:100%; }
+  button[aria-pressed=true] { background:#263e51; border-color:#86aad1; }
+  .row { display:flex; gap:6px; }
+  .row button { flex:1; }
+  .checks label { display:flex; gap:7px; align-items:center; margin-top:6px; cursor:pointer; }
+  .checks label:has(:disabled) { color:var(--muted); cursor:default; }
+  input { accent-color:#8bbced; }
+  .ramp { height:9px; margin-top:6px; border-radius:3px; background:linear-gradient(90deg,#2a57a1,#53acd7,#e5e5d8,#ed9d3e,#af3532); }
+  .ticks { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; }
+  #status { display:block; margin-top:10px; }
+</style>
+</head>
+<body>
+<div id="canvas" aria-label="Interactive three-dimensional point cloud"></div>
+<aside id="panel" aria-label="Point cloud controls">
+  <h1>Registered LiDAR archive</h1>
+  <p class="muted">Pavement height relative to each sweep</p>
+  <div class="field">
+    <label for="archive">Open a registered LiDAR export</label>
+    <input id="archive" type="file" accept=".html,.json" disabled>
+  </div>
+  <fieldset id="controls" aria-label="Point cloud settings" disabled>
+  <div class="field">
+    <label for="placement">Sweep placement</label>
+    <select id="placement">
+      <option value="camera">Estimated camera track</option>
+      <option value="straight">Constant speed, 0.5 m/s</option>
+    </select>
+  </div>
+  <div class="field row" aria-label="Camera view">
+    <button id="top" type="button" aria-pressed="true">Top</button>
+    <button id="three" type="button" aria-pressed="false">3D</button>
+  </div>
+  <div class="field">
+    <label for="height">Vertical exaggeration</label>
+    <select id="height">
+      <option value="1">1×</option><option value="8">8×</option><option value="20">20×</option>
+    </select>
+  </div>
+  <div class="field checks">
+    <label><input id="path" type="checkbox" checked> Show camera track</label>
+    <label><input id="photo" type="checkbox"> Overlay mosaic</label>
+    <label><input id="flip" type="checkbox"> Flip scan direction</label>
+  </div>
+  <div class="field" role="img" aria-label="Pavement relief color scale, minus ten to plus ten millimetres">
+    <div class="ramp"></div>
+    <div class="ticks"><span>−10 mm</span><span>0</span><span>+10 mm</span></div>
+  </div>
+  </fieldset>
+  <output id="status" class="muted" aria-live="polite">Choose the archived HTML export or its JSON data.</output>
+  <p class="field muted">Mosaic alignment assumes the scan is transverse to the camera’s estimated forward axis.</p>
+</aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+"use strict";
+
+function parseArchive(text) {
+  const embedded = /^\s*const archive = (\{[^\r\n]*\});\s*$/m.exec(text);
+  const archive = JSON.parse(embedded ? embedded[1] : text);
+  if (!archive || !Number.isSafeInteger(archive.pointCount) || archive.pointCount < 1 ||
+      !Number.isSafeInteger(archive.scanCount) || archive.scanCount < 1 ||
+      typeof archive.samples !== "string" || !archive.samples ||
+      typeof archive.photo !== "string" || !/^data:image\/(webp|jpeg|png);base64,/.test(archive.photo) ||
+      !Array.isArray(archive.photoExtent) || archive.photoExtent.length !== 4 ||
+      !archive.photoExtent.every(Number.isFinite) ||
+      archive.photoExtent[0] >= archive.photoExtent[1] || archive.photoExtent[2] >= archive.photoExtent[3] ||
+      !Array.isArray(archive.track) || !archive.track.length ||
+      !archive.track.every(point => Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1]))) {
+    throw Error("This file does not contain a supported registered LiDAR archive.");
+  }
+  return archive;
+}
+
+async function start(archive) {
+  const $ = id => document.getElementById(id);
+  if (!globalThis.THREE || !THREE.OrbitControls) throw Error("Could not load the 3D renderer.");
+  const compressed = Uint8Array.from(atob(archive.samples), c => c.charCodeAt(0));
+  const data = new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate")));
+  const samples = new Int16Array(await data.arrayBuffer());
+  if (samples.length !== archive.pointCount * 7) throw Error("Point data is incomplete.");
+  const renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  $("canvas").appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0e1419);
+  const camera = new THREE.PerspectiveCamera(52,1,.01,180);
+  camera.position.set(0,15,10);
+  const controls = new THREE.OrbitControls(camera,renderer.domElement);
+  controls.maxDistance = 105;
+  let queued = false, top = true;
+  function draw() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      renderer.render(scene,camera);
+    });
+  }
+  function resize() {
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+    draw();
+  }
+  controls.addEventListener("change",draw);
+  window.addEventListener("resize",resize);
+
+  const geometry = new THREE.BufferGeometry();
+  const position = new Float32Array(archive.pointCount*3);
+  const colors = new Float32Array(position.length);
+  const ramp = [[42,87,161],[83,172,215],[229,229,216],[237,157,62],[175,53,50]];
+  for (let k=0; k<archive.pointCount; k++) {
+    const t = Math.max(0,Math.min(1,(samples[k*7+6]/10+10)/20))*4;
+    const step = Math.min(3,Math.floor(t)), fraction = t-step;
+    for (let j=0; j<3; j++) colors[k*3+j] = (ramp[step][j]*(1-fraction)+ramp[step+1][j]*fraction)/255;
+  }
+  geometry.setAttribute("position",new THREE.BufferAttribute(position,3).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute("color",new THREE.BufferAttribute(colors,3));
+  const pavement = new THREE.Points(geometry,new THREE.PointsMaterial({size:1.9,sizeAttenuation:false,vertexColors:true}));
+  scene.add(pavement);
+
+  const pathGeometry = new THREE.BufferGeometry().setFromPoints(
+    archive.track.map(p => new THREE.Vector3(p[0],.055,-p[1]))
+  );
+  const track = new THREE.Line(pathGeometry,new THREE.LineBasicMaterial({color:0x86d8ff,depthTest:false}));
+  track.renderOrder = 3;
+  scene.add(track);
+
+  const [minX,maxX,minY,maxY] = archive.photoExtent;
+  const image = new THREE.TextureLoader().load(archive.photo,draw);
+  image.encoding = THREE.sRGBEncoding;
+  const surface = new THREE.Mesh(
+    new THREE.PlaneGeometry(maxX-minX,maxY-minY),
+    new THREE.MeshBasicMaterial({map:image,transparent:true,opacity:.8,depthWrite:false})
+  );
+  surface.rotation.x = -Math.PI/2;
+  surface.position.set((minX+maxX)/2,-.09,-(minY+maxY)/2);
+  surface.renderOrder = -1;
+  scene.add(surface);
+
+  function showOverlays() {
+    const registered = $("placement").value === "camera";
+    $("photo").disabled = $("path").disabled = !registered;
+    surface.visible = registered && $("photo").checked;
+    track.visible = registered && $("path").checked;
+    draw();
+  }
+  function positionCloud() {
+    const registered = $("placement").value === "camera";
+    const flip = $("flip").checked ? -1 : 1;
+    const exaggeration = Number($("height").value);
+    for (let k=0; k<archive.pointCount; k++) {
+      const src=k*7, dst=k*3;
+      position[dst] = registered ? (samples[src]+flip*samples[src+2])/1000 : samples[src+4]/1000;
+      position[dst+1] = samples[src+6]*exaggeration/10000;
+      position[dst+2] = registered ? -(samples[src+1]+flip*samples[src+3])/1000 : -flip*samples[src+5]/1000;
+    }
+    geometry.attributes.position.needsUpdate = true;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    surface.position.y = -.07*exaggeration;
+    showOverlays();
+  }
+  function fit() {
+    const bounds=geometry.boundingBox;
+    const center=bounds.getCenter(new THREE.Vector3());
+    const spread=bounds.getSize(new THREE.Vector3());
+    const vertical=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+    const viewDistance=.67*Math.max(spread.z,spread.x/camera.aspect,2)/vertical+1;
+    controls.target.copy(center);
+    if (top) camera.position.set(center.x,center.y+viewDistance,center.z+.0001);
+    else camera.position.set(center.x-viewDistance*.55,center.y+viewDistance*.7,center.z+viewDistance*.73);
+    controls.update();
+    draw();
+  }
+  $("placement").addEventListener("change",()=>{positionCloud();fit();});
+  $("height").addEventListener("change",positionCloud);
+  $("flip").addEventListener("change",positionCloud);
+  $("photo").addEventListener("change",showOverlays);
+  $("path").addEventListener("change",showOverlays);
+  function chooseView(overhead) {
+    top=overhead;
+    $("top").setAttribute("aria-pressed",String(top));
+    $("three").setAttribute("aria-pressed",String(!top));
+    fit();
+  }
+  $("top").addEventListener("click",()=>chooseView(true));
+  $("three").addEventListener("click",()=>chooseView(false));
+  resize();
+  positionCloud();
+  fit();
+  $("status").textContent = archive.pointCount.toLocaleString()+" returns from "+archive.scanCount.toLocaleString()+" sweeps";
+}
+const picker = document.getElementById("archive");
+const archiveStatus = document.getElementById("status");
+picker.addEventListener("change", async () => {
+  const file = picker.files[0];
+  if (!file) return;
+  picker.disabled = true;
+  archiveStatus.textContent = "Loading LiDAR returns…";
+  try {
+    await start(parseArchive(await file.text()));
+    document.getElementById("controls").disabled = false;
+  } catch (error) {
+    archiveStatus.textContent = error.message;
+    picker.value = "";
+    picker.disabled = false;
+  }
+});
+picker.disabled = false;
+</script>
+</body>
+</html>

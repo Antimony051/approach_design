@@ -239,15 +239,18 @@ def format_time(seconds):
     return f"{minutes:02d}:{tenths / 10:04.1f}"
 
 
-def group_arguments():
-    return [
+def group_arguments(source=None):
+    command = [
         "sudo", "--preserve-env=DISPLAY,XAUTHORITY", "-g", f"#{PI_GROUP}", "--",
         "/usr/bin/python3", str(Path(__file__).resolve()),
     ]
+    if source is not None:
+        command.extend(("--source", str(source)))
+    return command
 
 
 class Exporter:
-    def __init__(self, root):
+    def __init__(self, root, source=None):
         self.root = root
         self.source = None
         self.runs = {}
@@ -307,7 +310,7 @@ class Exporter:
         ttk.Label(panel, textvariable=self.status_text, wraplength=670).grid(row=5, column=0, sticky="w", pady=(6, 0))
         ttk.Label(panel, textvariable=self.elapsed_text).grid(row=6, column=0, sticky="w")
         self.root.after(100, self.update)
-        self.load()
+        self.load(source)
 
     def selection_changed(self, _event=None):
         selected = [self.runs[item] for item in self.table.selection() if item in self.runs]
@@ -478,17 +481,17 @@ class Exporter:
 
 
 def main():
-    group_command = group_arguments()
     parser = argparse.ArgumentParser(
-        description=__doc__, epilog=f"For the Pi’s group-readable SD card: {shlex.join(group_command)}",
+        description=__doc__, epilog=f"For the Pi’s group-readable SD card: {shlex.join(group_arguments())}",
     )
-    parser.parse_args()
+    parser.add_argument("--source", type=Path, help="Mounted rootfs or collections-v2 directory to open.")
+    args = parser.parse_args()
     if sys.stdin.isatty() and os.geteuid() != 0 and PI_GROUP not in {os.getegid(), *os.getgroups()}:
         try:
-            discover_source()
+            position_source(args.source) if args.source else discover_source()
         except PermissionError:
             print("PaveWatch needs temporary group access to read the Pi card.", file=sys.stderr, flush=True)
-            return subprocess.call(group_command)
+            return subprocess.call(group_arguments(args.source))
         except (OSError, ValueError, subprocess.SubprocessError):
             pass  # The exporter reports discovery errors in the window.
     try:
@@ -496,7 +499,7 @@ def main():
     except tk.TclError as error:
         print(f"Could not open the graphical session: {error}", file=sys.stderr)
         return 1
-    Exporter(root)
+    Exporter(root, args.source)
     root.mainloop()
     return 0
 
